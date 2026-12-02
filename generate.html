@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0D221B">
+  <meta name="robots" content="noindex">
+  <title>Generate your SIWES documents | DAVELYX</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/siwes-app.css">
+</head>
+<body>
+  <header class="site-header"><nav class="nav container" aria-label="Main navigation"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES GENERATOR</small></span></a><div class="nav-links"><a href="siwes.html">About</a><a href="privacy.html">Privacy</a></div><button id="end-session" class="btn nav-cta" type="button" hidden>Finish &amp; sign out</button></nav></header>
+  <main class="app-shell container">
+    <ol class="stepper" id="stepper" aria-label="Progress"></ol>
+    <p id="status" class="app-status" role="status" aria-live="polite"></p>
+
+    <!-- 1-3: product and code -->
+    <section class="app-card" data-step="code">
+      <h1>Start with your access code</h1>
+      <p class="muted">Choose the product you bought, then enter the access code DAVELYX gave you. No account is needed.</p>
+      <form id="code-form" class="app-form" novalidate>
+        <fieldset><legend>What did you buy?</legend>
+          <div class="product-choice">
+            <label><input type="radio" name="product" value="report" required><span class="choice"><strong>Technical Report</strong><span class="muted small">Word (DOCX) + PDF</span></span></label>
+            <label><input type="radio" name="product" value="slides"><span class="choice"><strong>Presentation Slides</strong><span class="muted small">PowerPoint (PPTX)</span></span></label>
+            <label><input type="radio" name="product" value="bundle"><span class="choice"><strong>Complete Bundle</strong><span class="muted small">Report + slides</span></span></label>
+          </div>
+        </fieldset>
+        <label>Access code<input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. RPT-7KQ2M-X9D4F-0B1ZC-H8T3W" required maxlength="40"></label>
+        <button class="btn btn-gold" type="submit">Check my code</button>
+      </form>
+    </section>
+
+    <!-- 4: student and training details -->
+    <section class="app-card" data-step="details" hidden>
+      <h2>Your details</h2>
+      <div id="code-banner" class="notice"></div>
+      <form id="details-form" class="app-form" novalidate>
+        <fieldset><legend>Student</legend>
+          <label>Full name<input name="student.full_name" autocomplete="name" required maxlength="120"></label>
+          <label>Matriculation number<input name="student.matric_no" required maxlength="40"></label>
+          <label>Institution<input name="student.institution" required maxlength="160" placeholder="e.g. University of Lagos"></label>
+          <label>Faculty / School<input name="student.faculty" maxlength="120"></label>
+          <label>Department<input name="student.department" required maxlength="120"></label>
+          <label>Course / programme<input name="student.programme" maxlength="120" placeholder="e.g. B.Sc. Computer Science"></label>
+          <label>Level<input name="student.level" maxlength="40" placeholder="e.g. 300 Level, ND II"></label>
+          <label>Academic session<input name="student.session" maxlength="40" placeholder="e.g. 2025/2026"></label>
+        </fieldset>
+        <fieldset><legend>Industrial training</legend>
+          <label>Programme<select name="training.type"><option>SIWES</option><option>IT</option><option>Internship</option><option>Industrial Attachment</option></select></label>
+          <label>Organisation name<input name="training.organisation" required maxlength="160"></label>
+          <label>Organisation address / location<input name="training.location" required maxlength="200"></label>
+          <label>Department / unit you worked in<input name="training.unit" maxlength="120"></label>
+          <label>Industry / sector<input name="training.sector" maxlength="120" placeholder="e.g. Telecommunications, Oil and gas, Healthcare"></label>
+          <label>About the organisation <span class="hint">Only facts you know: what it does, its departments, its history. We will not make any up.</span><textarea name="training.organisation_profile" maxlength="2000"></textarea></label>
+          <label>Industry-based supervisor <span class="hint">Leave blank if unsure: a blank line will be left for it.</span><input name="training.supervisor_name" maxlength="120"></label>
+          <label>Supervisor's position<input name="training.supervisor_position" maxlength="120"></label>
+          <label>Start date<input name="training.start_date" type="date" required></label>
+          <label>End date<input name="training.end_date" type="date" required></label>
+        </fieldset>
+      </form>
+      <div class="wizard-nav"><span></span><button class="btn btn-gold" type="button" data-next>Continue to weekly activities</button></div>
+    </section>
+
+    <!-- 5: weekly activities -->
+    <section class="app-card" data-step="weeks" hidden>
+      <h2>Weekly activities</h2>
+      <p class="muted">List what you actually did each week. For every activity, say honestly whether you <strong>performed</strong> it yourself, <strong>assisted</strong> someone, <strong>observed</strong> it, or <strong>learned</strong> it in theory. Your documents will describe it exactly that way.</p>
+      <div class="notice">Do not include patients' names, hospital numbers, client details or confidential company information.</div>
+      <form id="logbook-form" class="app-form">
+        <label>Already have a typed logbook? Upload it to fill this in (Word .docx or .txt, max 10 MB)<input id="logbook-file" type="file" accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"></label>
+      </form>
+      <div id="weeks" class="app-form"></div>
+      <div class="row-gap"><button id="add-week" class="btn" type="button">+ Add a week</button></div>
+      <div class="wizard-nav"><button class="btn" type="button" data-back>Back</button><button class="btn btn-gold" type="button" data-next>Continue</button></div>
+    </section>
+
+    <!-- 6: templates, references and instructions -->
+    <section class="app-card" data-step="extras" hidden>
+      <h2>Your institution's format (optional)</h2>
+      <p class="muted">If your department gave you a report or slide template, upload it. We will follow its page setup, headings and styles where we can, and tell you exactly what we could not apply.</p>
+      <div id="template-slots" class="app-form"></div>
+      <form id="extras-form" class="app-form">
+        <label>References you actually used <span class="hint">One per line: textbooks, manuals, standards, websites. Leave empty if none: we never invent references.</span><textarea name="references" rows="5"></textarea></label>
+        <label>Instructions from your lecturer or department <span class="hint">e.g. "Use five chapters", "Chapter two must describe the organisation's structure".</span><textarea name="instructions" rows="4" maxlength="4000"></textarea></label>
+      </form>
+      <div class="wizard-nav"><button class="btn" type="button" data-back>Back</button><button class="btn btn-gold" type="button" data-next>Review my details</button></div>
+    </section>
+
+    <!-- 7: review -->
+    <section class="app-card" data-step="review" hidden>
+      <h2>Review and confirm</h2>
+      <p class="muted">Check everything carefully. Your documents will be written only from these details.</p>
+      <dl id="review" class="review-list"></dl>
+      <div id="review-warnings"></div>
+      <form id="consent-form" class="app-form">
+        <label class="row-gap" style="font-weight:600"><input type="checkbox" name="consent" style="width:auto;min-height:0"> I confirm these details are true, I have removed any patient or confidential information, and I agree to the <a href="privacy.html" target="_blank">privacy notice</a>.</label>
+      </form>
+      <div class="wizard-nav"><button class="btn" type="button" data-back>Edit details</button><button class="btn btn-gold" type="button" id="confirm-order">Confirm and continue</button></div>
+    </section>
+
+    <!-- 8-9: generate and download -->
+    <section class="app-card" data-step="generate" hidden>
+      <h2>Generate and download</h2>
+      <div id="generate-panel"></div>
+      <div id="progress" hidden><p id="progress-label" class="muted"></p><div class="progress-bar"><span id="progress-bar"></span></div></div>
+      <div id="downloads" class="download-list"></div>
+      <div class="wizard-nav"><button class="btn" type="button" data-back>Back to review</button><span></span></div>
+    </section>
+  </main>
+  <footer class="footer"><div class="container"><div class="footer-main"><div><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES PLUG</small></span></a></div><div class="footer-links"><a href="siwes.html">About</a><a href="privacy.html">Privacy</a><a href="https://wa.me/2349035589937" target="_blank" rel="noopener noreferrer">WhatsApp support</a></div></div></div></footer>
+  <script src="assets/js/generate.js" defer></script>
+</body>
+</html>

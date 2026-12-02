@@ -47,6 +47,19 @@ const storage = config.databaseUrl && config.supabaseServiceKey
   ? supabaseStorageDriver({ url: config.supabaseUrl, serviceKey: config.supabaseServiceKey, bucket: config.storageBucket })
   : localStorageDriver(join(ROOT, '.local', 'files'));
 const api = createApp({ db, config, storage });
+
+// Housekeeping: release credits held by abandoned jobs and apply the retention period.
+const { releaseExpiredJobs } = await import('../server/access.js');
+const { purgeExpired } = await import('../server/files.js');
+const housekeeping = async () => {
+  try {
+    const released = await releaseExpiredJobs(db);
+    const purged = await purgeExpired({ db, storage });
+    if (released || purged.files || purged.orders) console.log(`Housekeeping: released ${released} job(s), purged ${purged.files} file(s), ${purged.orders} order(s)`);
+  } catch (error) { console.error('Housekeeping failed:', error.message); }
+};
+housekeeping();
+setInterval(housekeeping, 60 * 60 * 1000).unref();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const SECURITY_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY' };
 

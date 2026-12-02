@@ -25,7 +25,8 @@ describe('internal links', () => {
     const offenders = [];
     for (const file of files) {
       const text = read(file);
-      for (const match of text.matchAll(/(?:href|src|action)=["']\/(?!\/)[^"']*|["'`]\/(?!\/)[\w-]+\.(?:html|js|css|png|jpe?g)/g)) {
+      // The SIWES API is always served from the host root (/api/...), so it is allowed.
+      for (const match of text.matchAll(/(?:href|src|action)=["']\/(?!\/|api\/)[^"']*|["'`]\/(?!\/)[\w-]+\.(?:html|js|css|png|jpe?g)/g)) {
         offenders.push(`${file}: ${match[0]}`);
       }
     }

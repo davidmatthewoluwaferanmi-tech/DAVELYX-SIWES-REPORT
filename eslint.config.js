@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 // Classic (non-module) browser scripts loaded with <script src>.
-const CLASSIC_SCRIPTS = ['assets/js/app.js', 'assets/js/marketplace.js'];
+const CLASSIC_SCRIPTS = ['assets/js/app.js', 'assets/js/marketplace.js', 'assets/js/generate.js'];
 
 export default [
   { ignores: ['node_modules/**', 'dist/**', 'coverage/**'] },
