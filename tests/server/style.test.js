@@ -4,17 +4,7 @@ import { chooseFormatting } from '../../server/generation/pipeline.js';
 import { exampleNames, pptxSlidesText, redact, reportStyleGuide, slidesStyleGuide } from '../../server/generation/style.js';
 import { checkParagraph } from '../../server/generation/validate.js';
 import { validateOrder } from '../../server/order.js';
-import { makePptx, VALID_ORDER } from './fixtures.js';
-
-// An example report written by ANOTHER student: its style may be used, its facts never.
-export const EXAMPLE_REPORT = [
-  'CHAPTER ONE',
-  'During my training at Zenith Pipeline Services in Port Harcourt, I worked under Engr. Musa Bello in the integrity unit, where I assisted with the hydrostatic testing of 12 pipeline spools.',
-  'Hydrostatic testing is a non-destructive procedure in which a pressure vessel or pipeline is filled with water and pressurised beyond its operating pressure to confirm structural integrity. The test medium is incompressible, therefore any leakage is revealed by a measurable pressure drop, and the stored energy released by a failure is considerably smaller than with pneumatic testing.',
-  'Cathodic protection is an electrochemical technique used to control the corrosion of a metal surface by making it the cathode of an electrochemical cell. Sacrificial anodes, usually made of zinc or magnesium, corrode preferentially and therefore protect the structural steel, while impressed current systems use an external direct current source for larger installations.',
-  'Table 1: Results of the pressure tests carried out in week 4 showed that 11 of the 12 spools passed at 150 bar.',
-  'Contact the unit on 08031234567 or musa.bello@zenithpipeline.ng for details.',
-].join('\n');
+import { EXAMPLE_REPORT, makePptx, VALID_ORDER } from './fixtures.js';
 
 describe('style guidance from the example report', () => {
   it('redacts names, organisations, places, figures and contact details', () => {
@@ -39,7 +29,8 @@ describe('style guidance from the example report', () => {
     const names = exampleNames(EXAMPLE_REPORT, facts.sourceText);
     expect(names).toEqual(expect.arrayContaining(['Zenith Pipeline Services', 'Port Harcourt']));
     const leaked = { kind: 'experience', text: 'In week 1, I crimped and tested Cat6 cables at Zenith Pipeline Services.', sources: ['w1a2'], role: 'performed' };
-    expect(checkParagraph(leaked, facts, { exampleNames: names }).join()).toMatch(/comes from the example document/);
+    expect(checkParagraph(leaked, facts, { exampleNames: names }).join()).toMatch(/not in your records/);
+    expect(checkParagraph(leaked, facts, { exampleNames: names }).join()).not.toMatch(/Zenith|Musa/); // never quoted back to the student
     const clean = { kind: 'experience', text: 'In week 1, I crimped and tested Cat6 cables.', sources: ['w1a2'], role: 'performed' };
     expect(checkParagraph(clean, facts, { exampleNames: names })).toEqual([]);
   });

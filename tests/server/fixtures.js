@@ -53,3 +53,13 @@ export const VALID_ORDER = {
   instructions: '',
   consent: true,
 };
+
+// An example report written by ANOTHER student: its style may be used, its facts never.
+export const EXAMPLE_REPORT = [
+  'CHAPTER ONE',
+  'During my training at Zenith Pipeline Services in Port Harcourt, I worked under Engr. Musa Bello in the integrity unit, where I assisted with the hydrostatic testing of 12 pipeline spools.',
+  'Hydrostatic testing is a non-destructive procedure in which a pressure vessel or pipeline is filled with water and pressurised beyond its operating pressure to confirm structural integrity. The test medium is incompressible, therefore any leakage is revealed by a measurable pressure drop, and the stored energy released by a failure is considerably smaller than with pneumatic testing.',
+  'Cathodic protection is an electrochemical technique used to control the corrosion of a metal surface by making it the cathode of an electrochemical cell. Sacrificial anodes, usually made of zinc or magnesium, corrode preferentially and therefore protect the structural steel, while impressed current systems use an external direct current source for larger installations.',
+  'Table 1: Results of the pressure tests carried out in week 4 showed that 11 of the 12 spools passed at 150 bar.',
+  'Contact the unit on 08031234567 or musa.bello@zenithpipeline.ng for details.',
+].join('\n');

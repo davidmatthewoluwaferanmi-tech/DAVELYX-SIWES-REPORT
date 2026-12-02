@@ -104,7 +104,7 @@ export function checkParagraph(p, facts, { referenceIndex, exampleNames } = {}) 
   if (sensitiveWarnings(text, '').length && !sensitiveWarnings(facts.sourceText, '').length) problems.push('contains personal or confidential details');
 
   for (const name of exampleNames || []) {
-    if (text.toLowerCase().includes(name.toLowerCase())) { problems.push(`mentions "${name}", which comes from the example document, not your records`); break; }
+    if (text.toLowerCase().includes(name.toLowerCase())) { problems.push('mentions a name, organisation or place that is not in your records'); break; } // never quote it: the example is private
   }
 
   if (referenceIndex?.size) {
