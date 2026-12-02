@@ -5,6 +5,7 @@ import { AppError } from '../errors.js';
 import { buildFacts, factsForPrompt, ROLE_STRENGTH } from './facts.js';
 import { activitiesForSection, chooseOutline } from './outline.js';
 import { SECTION_SCHEMA, sectionRequest, SLIDES_RULES, SLIDES_SCHEMA, SYSTEM_RULES } from './prompts.js';
+import { exampleNames } from './style.js';
 import { buildReferenceIndex, checkParagraph, quarantine, validateSection } from './validate.js';
 
 const MAX_ATTEMPTS = 3;
@@ -43,7 +44,7 @@ function deterministicSection(task, facts) {
   return null;
 }
 
-async function draftTask({ llm, task, facts, chapterTitle, styleNotes, referenceIndex, usage }) {
+async function draftTask({ llm, task, facts, chapterTitle, styleNotes, referenceIndex, names, usage }) {
   const fixed = deterministicSection(task, facts);
   if (fixed) return { paragraphs: fixed, removed: [] };
   const activities = taskActivities(task, facts);
@@ -51,13 +52,13 @@ async function draftTask({ llm, task, facts, chapterTitle, styleNotes, reference
   const user = sectionRequest({ facts, factsForPrompt, chapter: chapterTitle, section: { title: task.title, purpose: task.purpose }, activities, styleNotes });
   const first = await llm.complete({ name: 'report_section', system: SYSTEM_RULES, user, schema: SECTION_SCHEMA });
   usage.input += first.usage.input; usage.output += first.usage.output;
-  let result = validateSection(first.data.paragraphs, facts, { referenceIndex });
+  let result = validateSection(first.data.paragraphs, facts, { referenceIndex, exampleNames: names });
   if (result.issues.length) {
     // One repair attempt with the exact problems listed.
     const repairUser = `${user}\n\nYOUR PREVIOUS ANSWER HAD THESE PROBLEMS. Fix them, removing anything unsupported:\n${result.issues.map((i) => `- paragraph ${i.index + 1}: ${i.problems.join('; ')}`).join('\n')}\nPrevious answer: ${JSON.stringify(first.data)}`;
     const second = await llm.complete({ name: 'report_section', system: SYSTEM_RULES, user: repairUser, schema: SECTION_SCHEMA });
     usage.input += second.usage.input; usage.output += second.usage.output;
-    result = validateSection(second.data.paragraphs, facts, { referenceIndex });
+    result = validateSection(second.data.paragraphs, facts, { referenceIndex, exampleNames: names });
   }
   return quarantine(result.paragraphs, task.title);
 }
@@ -68,6 +69,24 @@ function slideSourcesFromReport(reportContent) {
     title: ch.title.replace(/^chapter\s+\w+\s*[:.-]?\s*/i, ''),
     activities: ch.sections.flatMap((s) => s.paragraphs).filter((p) => p.kind === 'experience').flatMap((p) => p.sources),
   }));
+}
+
+/**
+ * Visual formatting source: the student's own template if it can be applied, otherwise the
+ * administrator's example document, otherwise the built-in DAVELYX design. PDF templates cannot
+ * be applied automatically, so they fall through and are reported in `notes`.
+ */
+export function chooseFormatting(kind, { student, example }) {
+  const wanted = kind === 'report' ? 'docx' : 'pptx';
+  const notes = [];
+  if (student?.inspection?.format === wanted) {
+    return { source: 'student_template', fileId: student.id, filename: student.filename, applied: student.inspection.applied, unsupported: student.inspection.unsupported || [], notes };
+  }
+  if (student) notes.push(`Your ${student.filename} could not be applied automatically (only .${wanted} templates can), so ${example ? 'the DAVELYX example format' : 'the DAVELYX standard format'} was used.`);
+  if (example?.inspection?.format === wanted) {
+    return { source: 'example_document', fileId: example.id, applied: example.inspection.applied, unsupported: [], notes };
+  }
+  return { source: 'davelyx_default', fileId: null, applied: {}, unsupported: [], notes };
 }
 
 /** Prepare job content: facts, outline/tasks, formatting inputs. No AI calls. */
@@ -85,6 +104,7 @@ export async function prepareJob({ db, job, order }) {
     reference: job.kind === 'report' ? referenceReport?.inspection || null : referenceSlides?.inspection || null,
     instructionsFileId: instructions?.id || null,
     referenceFileId: (job.kind === 'report' ? referenceReport?.id : referenceSlides?.id) || null,
+    formatting: chooseFormatting(job.kind, { student: job.kind === 'report' ? reportTemplate : slidesTemplate, example: job.kind === 'report' ? referenceReport : referenceSlides }),
     usage: { input: 0, output: 0 },
     removed: [],
   };
@@ -101,6 +121,7 @@ export async function prepareJob({ db, job, order }) {
 export async function draftNext({ llm, content, order, budgetMs = 40000, styleNotes = '', referenceText = '' }) {
   const facts = buildFacts(order);
   const referenceIndex = buildReferenceIndex(referenceText);
+  const names = exampleNames(referenceText, facts.sourceText);
   const started = Date.now();
   if (content.kind === 'slides') {
     const groups = content.reportContent ? slideSourcesFromReport(content.reportContent).map((g) => ({ title: g.title, activities: [...new Set(g.activities)].map((id) => facts.byId[id]).filter(Boolean) }))
@@ -109,7 +130,7 @@ export async function draftNext({ llm, content, order, budgetMs = 40000, styleNo
     const res = await llm.complete({ name: 'slides_outline', system: SLIDES_RULES, user, schema: SLIDES_SCHEMA });
     content.usage.input += res.usage.input; content.usage.output += res.usage.output;
     content.slides = (res.data.slides || []).slice(0, 20).map((s) => {
-      const bullets = (s.bullets || []).slice(0, 6).map((b) => ({ ...b, kind: 'experience', problems: checkParagraph({ ...b, kind: 'experience' }, facts, { referenceIndex }) }));
+      const bullets = (s.bullets || []).slice(0, 6).map((b) => ({ ...b, kind: 'experience', problems: checkParagraph({ ...b, kind: 'experience' }, facts, { referenceIndex, exampleNames: names }) }));
       const kept = bullets.filter((b) => !b.problems.length).map(({ problems: _p, kind: _k, ...b }) => b);
       for (const b of bullets.filter((x) => x.problems.length)) content.removed.push({ section: s.title, problems: b.problems });
       return { title: String(s.title).slice(0, 90), bullets: kept, notes: String(s.notes || '').slice(0, 800) };
@@ -121,7 +142,7 @@ export async function draftNext({ llm, content, order, budgetMs = 40000, styleNo
   while (content.cursor < content.tasks.length && Date.now() - started < budgetMs) {
     const task = content.tasks[content.cursor];
     const chapterTitle = task.ci >= 0 ? content.outline.chapters[task.ci].title : 'Preliminary pages';
-    const { paragraphs, removed } = await draftTask({ llm, task, facts, chapterTitle, styleNotes, referenceIndex, usage: content.usage });
+    const { paragraphs, removed } = await draftTask({ llm, task, facts, chapterTitle, styleNotes, referenceIndex, names, usage: content.usage });
     content.drafted[content.cursor] = paragraphs;
     content.removed.push(...removed);
     content.cursor += 1;

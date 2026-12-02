@@ -12,7 +12,8 @@ Absolute rules:
 6. Cite only the student's references, as [n] where n matches the reference id rN. If there are none, cite nothing.
 7. If the facts are not enough for the section, return a single paragraph of kind "placeholder" saying exactly what the student needs to add. Do not pad.
 8. Never include names or identifying details of patients, clients or private individuals.
-9. Write in first person singular for experience paragraphs, past tense. Be specific and natural; avoid filler and repetition.`;
+9. Write in first person singular for experience paragraphs, past tense. Be specific and natural; avoid filler and repetition.
+10. style_notes may contain a style guide and redacted samples from an example report by someone else. Match its tone, paragraph length, structure and level of technical explanation, but never take facts, names, organisations, activities, figures or results from it.`;
 
 const paragraph = {
   type: 'object',
@@ -49,7 +50,7 @@ export const SLIDES_SCHEMA = {
 };
 
 export const SLIDES_RULES = `You turn a student's validated SIWES records into presentation slides.
-Rules: use only the supplied facts; each bullet must cite the activity ids it summarises in "sources" and use the weakest role among them; at most 5 bullets per slide and at most 18 words per bullet; no invented results, figures, photographs, charts, people or references; concise academic tone; speaker notes may explain a bullet in one or two sentences using only the same facts.`;
+Rules: use only the supplied facts; style_notes (if any) describe an example deck's structure and density, never its facts; each bullet must cite the activity ids it summarises in "sources" and use the weakest role among them; at most 5 bullets per slide and at most 18 words per bullet; no invented results, figures, photographs, charts, people or references; concise academic tone; speaker notes may explain a bullet in one or two sentences using only the same facts.`;
 
 const PURPOSE_GUIDE = {
   'general:siwes_background': 'Explain what SIWES / industrial training is, who coordinates it (e.g. ITF in Nigeria, only if the programme is SIWES), and why it exists. General knowledge only.',

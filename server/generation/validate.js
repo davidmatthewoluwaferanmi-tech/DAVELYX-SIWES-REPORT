@@ -24,7 +24,7 @@ export function buildReferenceIndex(referenceText) {
  * Check one paragraph. Returns a list of problems (empty = valid).
  * paragraph: { kind: 'experience'|'general'|'placeholder', text, sources: [ids], role }
  */
-export function checkParagraph(p, facts, { referenceIndex } = {}) {
+export function checkParagraph(p, facts, { referenceIndex, exampleNames } = {}) {
   const problems = [];
   const text = String(p.text || '');
   if (!text.trim()) return ['empty paragraph'];
@@ -72,6 +72,10 @@ export function checkParagraph(p, facts, { referenceIndex } = {}) {
   }
 
   if (sensitiveWarnings(text, '').length && !sensitiveWarnings(facts.sourceText, '').length) problems.push('contains personal or confidential details');
+
+  for (const name of exampleNames || []) {
+    if (text.toLowerCase().includes(name.toLowerCase())) { problems.push(`mentions "${name}", which comes from the example document, not your records`); break; }
+  }
 
   if (referenceIndex?.size) {
     const sh = shingles(text);

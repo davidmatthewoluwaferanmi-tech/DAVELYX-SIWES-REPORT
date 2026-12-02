@@ -10,6 +10,7 @@ import { AppError } from './errors.js';
 import { safeFilename } from './files.js';
 import { assembleReport, draftNext, isTransient, MAX_ATTEMPTS, prepareJob } from './generation/pipeline.js';
 import { assertSameOrigin, readJson, send } from './http.js';
+import { pptxSlidesText, reportStyleGuide, slidesStyleGuide } from './generation/style.js';
 import { extractText } from './inspect.js';
 
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
@@ -36,15 +37,40 @@ async function getJob(db, id, codeId) {
   return j;
 }
 
-async function adminText({ db, storage }, fileId, maxChars) {
-  if (!fileId) return '';
+/** A file this job may read: the customer's own upload or an administrator example. */
+async function jobFile({ db, storage }, fileId, codeId) {
+  if (!fileId) return null;
+  const { rows: [f] } = await db.query(
+    `select storage_key, filename from siwes.files where id = $1 and deleted_at is null and (owner = 'admin' or code_id = $2)`, [fileId, codeId]);
+  if (!f) return null;
+  return { buffer: await storage.get(f.storage_key), ext: f.filename.split('.').pop().toLowerCase() };
+}
+
+async function fileText(ctx, fileId, codeId, maxChars) {
   try {
-    const { rows: [f] } = await db.query(`select storage_key, mime, filename from siwes.files where id = $1 and owner = 'admin' and deleted_at is null`, [fileId]);
+    const f = await jobFile(ctx, fileId, codeId);
     if (!f) return '';
-    const ext = f.filename.split('.').pop().toLowerCase();
-    if (!['docx', 'txt'].includes(ext)) return '';
-    return (await extractText(await storage.get(f.storage_key), ext)).slice(0, maxChars);
+    if (f.ext === 'pptx') return (await pptxSlidesText(f.buffer)).map((s) => [s.title, ...s.bullets].join('\n')).join('\n').slice(0, maxChars);
+    if (!['docx', 'txt'].includes(f.ext)) return '';
+    return (await extractText(f.buffer, f.ext)).slice(0, maxChars);
   } catch { return ''; }
+}
+
+/** Style guidance from the administrator's instructions and example document (computed once per job). */
+async function styleNotesFor(ctx, job, content) {
+  const parts = [];
+  const instructions = await fileText(ctx, content.instructionsFileId, job.code_id, 4000);
+  if (instructions) parts.push(`WRITING INSTRUCTIONS FROM DAVELYX:\n${instructions}`);
+  if (content.kind === 'report') {
+    const guide = reportStyleGuide(await fileText(ctx, content.referenceFileId, job.code_id, 200000), content.reference);
+    if (guide) parts.push(guide);
+  } else if (content.referenceFileId) {
+    try {
+      const f = await jobFile(ctx, content.referenceFileId, job.code_id);
+      if (f?.ext === 'pptx') parts.push(slidesStyleGuide(await pptxSlidesText(f.buffer)));
+    } catch { /* an unreadable example only loses style guidance */ }
+  }
+  return parts.filter(Boolean).join('\n\n').slice(0, 9000);
 }
 
 const OUTPUT_NAME = { output_docx: 'SIWES Report', output_pdf: 'SIWES Report', output_pptx: 'SIWES Presentation' };
@@ -93,6 +119,8 @@ function summary(content) {
     removed: content.removed.length,
     removedReasons: content.removed.slice(0, 50),
     outlineSource: content.outline?.source || content.slideSource || null,
+    formatSource: content.formatting?.source || 'davelyx_default',
+    formatNotes: content.formatNotes || [],
   };
 }
 
@@ -115,9 +143,9 @@ async function step(ctx, job) {
   if (!draftingDone) {
     const llm = llmFor(ctx);
     if (!llm) throw new AppError(503, 'GENERATION_DISABLED', 'Generation is not switched on yet.');
-    const styleNotes = await adminText(ctx, content.instructionsFileId, 4000);
-    const referenceText = await adminText(ctx, content.referenceFileId, 200000);
-    const result = await draftNext({ llm, content, order, styleNotes, referenceText, budgetMs: ctx.budgetMs ?? 40000 });
+    if (content.styleNotes === undefined) content.styleNotes = await styleNotesFor(ctx, job, content);
+    const referenceText = await fileText(ctx, content.referenceFileId, job.code_id, 200000);
+    const result = await draftNext({ llm, content, order, styleNotes: content.styleNotes, referenceText, budgetMs: ctx.budgetMs ?? 40000 });
     const stage = result.done ? 'validate' : `draft:${result.stageLabel || ''}`.slice(0, 120);
     await db.query(`update siwes.generation_jobs set content = $2, stage = $3, progress = $4, model = $5, attempts = 0, updated_at = now() where id = $1`,
       [job.id, JSON.stringify(result.content), stage, result.progress, llm.model || null]);
@@ -127,7 +155,10 @@ async function step(ctx, job) {
   if (content.kind === 'report' && !content.report) content.report = assembleReport(content, order);
   await db.query(`update siwes.generation_jobs set stage = 'render', progress = 0.85, updated_at = now() where id = $1`, [job.id]);
   const render = ctx.render || (await import('./render/index.js')).renderOutputs;
-  const outputs = await render({ content, order, kind: content.kind, template: content.template });
+  const templateFile = content.formatting?.fileId ? await jobFile(ctx, content.formatting.fileId, job.code_id).catch(() => null) : null;
+  const rendered = await render({ content, order, kind: content.kind, formatting: content.formatting, templateBuffer: templateFile?.buffer || null });
+  const outputs = Array.isArray(rendered) ? rendered : rendered.files;
+  content.formatNotes = Array.isArray(rendered) ? [] : rendered.notes || [];
   const cost = estimateCost(content.usage, config.aiPrices);
   await publish(ctx, job, outputs, content, cost);
   log.info?.(`job ${job.id} finished: ${content.kind}, tokens ${content.usage.input}/${content.usage.output}, est. $${cost}`);
