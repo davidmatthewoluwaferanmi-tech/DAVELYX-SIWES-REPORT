@@ -3,8 +3,9 @@
 import { getSession, issueBatch, redeemCode, revokeSession, SESSION_HOURS, setCodeStatus } from './access.js';
 import { adminSummary, listCodes, listJobs } from './admin.js';
 import { requireAdmin } from './admin-auth.js';
+import { safeEqual } from './codes.js';
 import { AppError } from './errors.js';
-import { assertSameOrigin, clientIp, parseCookies, readJson, send, sendError, SESSION_COOKIE, sessionCookie } from './http.js';
+import { assertSameOrigin, bearerToken, clientIp, parseCookies, readJson, send, sendError, SESSION_COOKIE, sessionCookie } from './http.js';
 
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 
@@ -15,9 +16,16 @@ export function createApp({ db, config, fetchImpl = fetch, log = console, extraR
     const token = parseCookies(req)[SESSION_COOKIE];
     return getSession(db, token);
   };
-  const admin = (req) => requireAdmin(req, {
-    db, supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey, requireMfa: config.requireAdminMfa, fetchImpl,
-  });
+  const admin = (req) => {
+    // Local development only: scripts/dev-server.mjs sets devAdminToken solely when running on the
+    // on-disk PGlite database bound to 127.0.0.1. It is never set when DATABASE_URL is configured.
+    if (config.devAdminToken && !config.databaseUrl && safeEqual(bearerToken(req) || '', config.devAdminToken)) {
+      return Promise.resolve({ id: null, email: 'local-dev-admin' });
+    }
+    return requireAdmin(req, {
+      db, supabaseUrl: config.supabaseUrl, supabaseAnonKey: config.supabaseAnonKey, requireMfa: config.requireAdminMfa, fetchImpl,
+    });
+  };
 
   const routes = [
     // ---- Customer: access-code session ----

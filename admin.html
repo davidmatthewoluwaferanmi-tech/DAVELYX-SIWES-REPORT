@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0D221B">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Administrator | DAVELYX SIWES</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/siwes-app.css">
+</head>
+<body>
+  <header class="site-header"><nav class="nav container" aria-label="Main navigation"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES ADMIN</small></span></a><button id="sign-out" class="btn nav-cta" type="button" hidden>Sign out</button></nav></header>
+  <main class="app-shell container">
+    <p id="admin-status" class="app-status" role="status" aria-live="polite"></p>
+
+    <section id="sign-in" class="app-card" aria-labelledby="sign-in-title">
+      <h1 id="sign-in-title">Administrator sign-in</h1>
+      <p class="muted">Use your DAVELYX administrator account. Two-factor verification is required.</p>
+      <form id="login-form" class="app-form">
+        <label>Email address<input name="email" type="email" autocomplete="email" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-gold" type="submit">Sign in</button>
+      </form>
+      <form id="mfa-form" class="app-form" hidden>
+        <div id="mfa-enrol" hidden><p>Scan this QR code with an authenticator app (Google Authenticator, Authy, Microsoft Authenticator), then enter the 6-digit code.</p><img id="mfa-qr" alt="Two-factor QR code" width="180" height="180"><p class="muted small">Can't scan? Secret: <code id="mfa-secret"></code></p></div>
+        <label>6-digit verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+        <button class="btn btn-gold" type="submit">Verify</button>
+      </form>
+      <details class="dev-login"><summary>Local development sign-in</summary>
+        <form id="dev-form" class="app-form"><label>Local admin token (printed by <code>npm run dev</code>)<input name="token" autocomplete="off" required></label><button class="btn" type="submit">Use local token</button></form>
+      </details>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="app-card">
+        <div class="row-between"><h1>SIWES dashboard</h1><button id="refresh" class="btn" type="button">Refresh</button></div>
+        <div id="stats" class="stat-grid" aria-live="polite"></div>
+      </div>
+
+      <div class="app-card">
+        <h2>Generate access codes</h2>
+        <p class="muted">Codes are shown <strong>once</strong>. Download the CSV and keep it somewhere private before leaving this page.</p>
+        <form id="batch-form" class="app-form">
+          <label>Batch label<input name="label" maxlength="120" placeholder="e.g. Launch batch, December"></label>
+          <div class="batch-grid">
+            <fieldset><legend>Technical Report</legend><label>Number of codes<input name="report_count" type="number" min="0" max="500" value="0"></label><label>Report credits per code<input name="report_credits" type="number" min="1" max="20" value="1"></label></fieldset>
+            <fieldset><legend>Presentation Slides</legend><label>Number of codes<input name="slides_count" type="number" min="0" max="500" value="0"></label><label>Slide credits per code<input name="slides_credits" type="number" min="1" max="20" value="1"></label></fieldset>
+            <fieldset><legend>Complete Bundle</legend><label>Number of codes<input name="bundle_count" type="number" min="0" max="500" value="0"></label><label>Report credits per code<input name="bundle_report_credits" type="number" min="1" max="20" value="1"></label><label>Slide credits per code<input name="bundle_slides_credits" type="number" min="1" max="20" value="1"></label></fieldset>
+          </div>
+          <p id="batch-total" class="muted">Total: 0 codes</p>
+          <button class="btn btn-gold" type="submit">Generate codes</button>
+        </form>
+        <div id="batch-result" hidden>
+          <div class="notice"><strong id="batch-count"></strong> new codes. They will not be shown again.</div>
+          <div class="row-gap"><button id="download-csv" class="btn btn-gold" type="button">Download CSV</button><button id="copy-codes" class="btn" type="button">Copy all</button><button id="clear-codes" class="btn" type="button">Hide codes</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Code</th><th>Product</th><th>Report credits</th><th>Slide credits</th></tr></thead><tbody id="batch-rows"></tbody></table></div>
+        </div>
+      </div>
+
+      <div class="app-card">
+        <div class="row-between"><h2>Access codes</h2>
+          <div class="row-gap"><select id="code-status" aria-label="Filter by status"><option value="">All</option><option value="unredeemed">Not yet used</option><option value="redeemed">Redeemed</option><option value="used">Fully used</option><option value="active">Active</option><option value="disabled">Disabled</option></select><select id="code-product" aria-label="Filter by product"><option value="">All products</option><option value="report">Report</option><option value="slides">Slides</option><option value="bundle">Bundle</option></select><input id="code-hint" placeholder="Last 4" maxlength="4" aria-label="Last four characters" size="6"></div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Ends with</th><th>Product</th><th>Report</th><th>Slides</th><th>Status</th><th>First used</th><th>Batch</th><th></th></tr></thead><tbody id="code-rows"></tbody></table></div>
+      </div>
+
+      <div class="app-card">
+        <div class="row-between"><h2>Generation jobs</h2><select id="job-status" aria-label="Filter jobs"><option value="">All</option><option value="failed">Failed</option><option value="succeeded">Succeeded</option><option value="running">Running</option></select></div>
+        <div class="table-wrap"><table><thead><tr><th>When</th><th>Code</th><th>Type</th><th>Status</th><th>Tokens</th><th>Est. cost</th><th>Error</th></tr></thead><tbody id="job-rows"></tbody></table></div>
+      </div>
+
+      <div class="app-card">
+        <h2>Reference documents</h2>
+        <p class="muted">Upload the model technical report (DOCX), model presentation (PPTX) and writing instructions. Available once document handling is enabled.</p>
+        <div id="reference-panel"></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="assets/js/admin.js"></script>
+</body>
+</html>

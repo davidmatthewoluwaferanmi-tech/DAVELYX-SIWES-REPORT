@@ -38,8 +38,8 @@ export async function issueBatch(db, { secret, adminId = null, label = '', group
     if (!PRODUCTS.includes(g.product)) throw new AppError(400, 'BAD_PRODUCT', 'Unknown product.');
     if (!Number.isInteger(g.count) || g.count < 0) throw new AppError(400, 'BAD_COUNT', 'Quantities must be whole numbers.');
     const c = creditsFor(g.product, g);
-    if (c.report) checkCredit(c.report, 'Report credits');
-    if (c.slides) checkCredit(c.slides, 'Slides credits');
+    if (g.product !== 'slides') checkCredit(c.report, 'Report credits');
+    if (g.product !== 'report') checkCredit(c.slides, 'Slides credits');
     counts[g.product] += g.count;
   }
   const total = counts.report + counts.slides + counts.bundle;

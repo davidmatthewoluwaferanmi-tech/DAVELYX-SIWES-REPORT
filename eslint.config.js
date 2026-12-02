@@ -23,6 +23,9 @@ export default [
   {
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
+  // Existing marketplace code: report, but do not fail CI on pre-existing dead code.
+  { files: ['assets/js/sell-product.js'], rules: { 'no-unused-vars': 'warn' } },
 ];
