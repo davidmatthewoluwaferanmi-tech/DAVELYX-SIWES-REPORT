@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { pagePath } from './safe-redirect.js';
 
 if (!document.querySelector('link[href$="assets/css/launch.css"]')) {
   const styles = document.createElement('link');
@@ -38,7 +39,7 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     const avatar = profile?.avatar_url
       ? `<img src="${escapeHtml(profile.avatar_url)}" class="account-avatar w-8 h-8 rounded-full" alt="${safeName}">`
       : `<span class="account-avatar account-avatar-fallback w-8 h-8 rounded-full" aria-label="${safeName}">${escapeHtml((profile?.display_name || session.user.email || 'D').trim().charAt(0).toUpperCase() || 'D')}</span>`;
-    actions.innerHTML = `${avatar}<span class="account-name" title="${safeName}"></span><a class="messages-nav-link" href="chat.html" aria-label="Messages"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg><span>Messages</span><span class="messages-unread-badge" aria-live="polite" hidden></span></a><a href="my-listings.html">My Listings</a><a href="sell.html">Sell</a>`;
+    actions.innerHTML = `${avatar}<span class="account-name" title="${safeName}"></span><a class="messages-nav-link" href="chat.html" aria-label="Messages"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg><span>Messages</span><span class="messages-unread-badge" aria-live="polite" hidden></span></a><a href="sell.html">Sell</a>`;
     actions.querySelector('.account-name').textContent = shortName;
     const badge = actions.querySelector('.messages-unread-badge');
     const refreshUnread = async () => {
@@ -65,7 +66,7 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   }
   nav.appendChild(actions);
   nav.querySelectorAll('a[href="sell.html"]').forEach(link => link.addEventListener('click', event => {
-    if (!session) { event.preventDefault(); location.href = `login.html?next=${encodeURIComponent('/sell.html')}`; }
+    if (!session) { event.preventDefault(); location.href = `login.html?next=${encodeURIComponent(pagePath('sell.html'))}`; }
   }));
 })();
 

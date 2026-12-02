@@ -1,8 +1,8 @@
 import { supabase } from './supabase.js';
+import { safeNext } from './safe-redirect.js';
 const form = document.getElementById('auth-form');
 const status = document.getElementById('auth-status');
 const params = new URLSearchParams(location.search);
-function safeNext(value) { try { const u = new URL(value || '/', location.origin); return u.origin === location.origin ? u.href : '/'; } catch { return '/'; } }
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const email = form.elements.email.value.trim(), password = form.elements.password.value;

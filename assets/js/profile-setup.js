@@ -1,8 +1,8 @@
 import { supabase } from './supabase.js';
+import { safeNext } from './safe-redirect.js';
 const form = document.getElementById('profile-setup-form');
 const status = document.getElementById('profile-setup-status');
 const params = new URLSearchParams(location.search);
-function safeNext(value) { try { const u = new URL(value || '/', location.origin); return u.origin === location.origin ? u.href : '/'; } catch { return '/'; } }
 const { data: { session }, error: authError } = await supabase.auth.getSession();
 if (authError || !session) {
   status.textContent = authError ? `Unable to verify your sign-in: ${authError.message}` : '';

@@ -1,0 +1,28 @@
+import js from '@eslint/js';
+import globals from 'globals';
+
+// Classic (non-module) browser scripts loaded with <script src>.
+const CLASSIC_SCRIPTS = ['assets/js/app.js', 'assets/js/marketplace.js'];
+
+export default [
+  { ignores: ['node_modules/**', 'dist/**', 'coverage/**'] },
+  js.configs.recommended,
+  {
+    files: ['assets/js/**/*.js'],
+    ignores: CLASSIC_SCRIPTS,
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.browser },
+  },
+  {
+    files: CLASSIC_SCRIPTS,
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'script', globals: globals.browser },
+  },
+  {
+    files: ['scripts/**/*.mjs', 'tests/**/*.js', '*.config.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
+  },
+  {
+    rules: {
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    },
+  },
+];

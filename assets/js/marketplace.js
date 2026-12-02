@@ -130,12 +130,15 @@
     renderHome();
   });
 
+  // Live chat (Tawk.to). The homepage also loads app.js, so only inject the widget once.
   window.Tawk_API = window.Tawk_API || {};
-  window.Tawk_LoadStart = new Date();
-  const tawk = document.createElement('script');
-  tawk.async = true;
-  tawk.src = 'https://embed.tawk.to/6afbb430c812c53cc041b184/1k7jjfo2t';
-  tawk.charset = 'UTF-8';
-  tawk.setAttribute('crossorigin', '*');
-  document.head.appendChild(tawk);
+  if (!document.querySelector('script[src^="https://embed.tawk.to/"]')) {
+    window.Tawk_LoadStart = new Date();
+    const tawk = document.createElement('script');
+    tawk.async = true;
+    tawk.src = 'https://embed.tawk.to/6afbb430c812c53cc041b184/1k7jjfo2t';
+    tawk.charset = 'UTF-8';
+    tawk.setAttribute('crossorigin', '*');
+    document.head.appendChild(tawk);
+  }
 })();

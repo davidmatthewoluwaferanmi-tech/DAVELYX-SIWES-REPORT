@@ -1,0 +1,18 @@
+# GitHub Pages (Jekyll) settings for the current live site.
+# HTML pages and assets are published as-is; development and database files are not published.
+exclude:
+  - README.md
+  - package.json
+  - package-lock.json
+  - vercel.json
+  - eslint.config.js
+  - vitest.config.js
+  - .env.example
+  - scripts
+  - tests
+  - dist
+  - node_modules
+  - supabase-schema.sql
+  - supabase-launch-schema.sql
+  - supabase-launch-upgrade.sql
+  - supabase-messaging-inbox.sql

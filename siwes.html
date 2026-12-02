@@ -3,45 +3,65 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0D221B">
   <title>SIWES Report Generator | DAVELYX</title>
-  <link rel="stylesheet" href="assets/css/style.css"><link rel="stylesheet" href="assets/css/marketplace.css">
+  <meta name="description" content="DAVELYX SIWES Report Generator: professionally formatted SIWES technical reports and presentation slides built from your own training records. Launching soon.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <style>.siwes-status{margin:0;color:#d1ddd5;font-size:12px;line-height:1.75}.hero-aside .price{font-size:28px}</style>
 </head>
 <body>
-  <header class="site-header"><nav class="nav container"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES PLUG</small></span></a><div class="nav-links"><a href="index.html">Home</a><a href="index.html#order">Place Your Order</a></div></nav></header>
-  <main class="market-container" style="max-width:900px">
-    <header class="section-heading"><span class="eyebrow">DAVELYX SIWES support</span><h1>Prepare your SIWES document</h1><p>Choose a package, provide your details and work activities, then continue to Selar.</p></header>
-    <form id="siwes-form" class="sell-form">
-      <h2>Your details</h2>
-      <label>Full Name<input name="full_name" autocomplete="name" required></label>
-      <label>Matric No<input name="matric_no" required></label>
-      <label>Department<input name="department" required></label>
-      <label>Faculty<input name="faculty" required></label>
-      <label>Institution Name<input name="institution_name" required></label>
-      <label>Institution Location<input name="institution_location" required></label>
-      <label>Country<input name="country" value="Nigeria" required></label>
-      <label>Level<input name="level" required></label>
-      <label>Training Type<select name="training_type" required><option value="">Select training type</option><option>SIWES</option><option>IT</option><option>Internship</option></select></label>
-      <label>Company Name<input name="company_name" required></label>
-      <label>Company Location<input name="company_location" required></label>
-      <label>Company Department<input name="company_department" required></label>
-      <label>Supervisor Name<input name="supervisor_name" required></label>
-      <label>Start Date<input name="start_date" type="date" required></label>
-      <label>End Date<input name="end_date" type="date" required></label>
-      <label>Duration<input name="duration" required></label>
-      <label>WhatsApp Number<input name="whatsapp_number" type="tel" autocomplete="tel" required></label>
-      <fieldset><legend>Choose a package</legend>
-        <label><input type="radio" name="package" value="logbook_only" required> Logbook Only ₦3,000</label>
-        <label><input type="radio" name="package" value="report_only" required> Report Only ₦5,000</label>
-        <label><input type="radio" name="package" value="bundle" required> Bundle ₦8,000 — BESTSELLER</label>
-      </fieldset>
-      <label>Paste your daily/weekly activities<textarea name="logbook" rows="10" required placeholder="Paste your daily/weekly activities"></textarea></label>
-      <label>Custom Note / Lecturer Instruction<textarea name="custom_note" rows="7" placeholder="Paste your lecturer format here, e.g. My lecturer wants 5 chapters, use APA..."></textarea></label>
-      <p id="siwes-status" role="status" aria-live="polite"></p>
-      <a id="siwes-pay" class="btn btn-gold" href="https://selar.com/placeholder" target="_blank" rel="noopener noreferrer">Continue to Selar</a>
-      <button id="siwes-confirm-payment" class="btn" type="button" disabled>I have paid — Generate document</button>
-    </form>
-    <section id="siwes-result" hidden><h2>Your generated document</h2><pre id="siwes-document" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><button id="download-pdf" class="btn btn-gold" type="button">Download PDF</button><button id="copy-document" class="btn" type="button">Copy</button></section>
+  <header class="site-header"><nav class="nav container" aria-label="Main navigation"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES PLUG</small></span></a><div class="nav-links"><a href="index.html">Home</a><a href="siwes.html" aria-current="page">SIWES Reports</a><a href="marketplace.html">Marketplace</a></div><a class="btn nav-cta" href="#how-it-works">How it works</a></nav></header>
+  <main>
+    <section class="hero-wrap" id="home"><div class="hero container">
+      <div class="hero-content">
+        <span class="eyebrow">DAVELYX SIWES Report Generator</span>
+        <h1>Your training records,<br><em>professionally documented.</em></h1>
+        <p class="hero-copy">We are building a better way to prepare your SIWES technical report and presentation slides, written from your own logbook and experience and formatted to your institution's requirements.</p>
+        <div class="hero-actions">
+          <a class="btn btn-gold" href="https://wa.me/2349035589937?text=Hello%20DAVELYX%2C%20please%20let%20me%20know%20when%20the%20SIWES%20report%20generator%20launches." target="_blank" rel="noopener noreferrer">Get notified on WhatsApp</a>
+          <a class="btn btn-outline" href="marketplace.html">Browse the marketplace</a>
+        </div>
+        <p class="hero-note">No payment is taken on this page.</p>
+      </div>
+      <aside class="hero-aside" aria-label="Service status">
+        <span class="eyebrow">Status</span>
+        <div class="price">Launching soon</div>
+        <p class="siwes-status">Document generation is paused while we upgrade the service. Existing customers can reach us on WhatsApp.</p>
+        <div class="trust-line">Technical reports · Presentation slides · Bundles</div>
+      </aside>
+    </div></section>
+
+    <section class="section" id="products"><div class="container">
+      <header class="section-heading"><span class="eyebrow">Choose what you need</span><h2>Three ways to finish strong</h2><p>Every document is built from the information you provide. Nothing is copied from another student.</p></header>
+      <div class="pricing-strip">
+        <article class="price-card"><h3>Technical Report</h3><strong>Report</strong><p>A complete SIWES technical report with preliminary pages, chapters, tables and page numbers. Download as editable Word (DOCX) and PDF.</p></article>
+        <article class="price-card featured"><span class="badge">Best value</span><h3>Complete Bundle</h3><strong>Report + Slides</strong><p>Your technical report and presentation slides, prepared together so they stay consistent with each other.</p></article>
+        <article class="price-card"><h3>Presentation Slides</h3><strong>Slides</strong><p>A clear, well-structured SIWES presentation. Download as an editable PowerPoint (PPTX) file.</p></article>
+      </div>
+    </div></section>
+
+    <section class="section" id="how-it-works"><div class="container">
+      <header class="section-heading"><span class="eyebrow">A clear path</span><h2>How it will work</h2></header>
+      <div class="steps">
+        <article class="step"><span class="step-num">1</span><h3>Get your access code</h3><p>Pay DAVELYX directly and receive a unique access code for the product you choose. No account or sign-up needed.</p></article>
+        <article class="step"><span class="step-num">2</span><h3>Add your details</h3><p>Enter your institution, placement and weekly activities. Upload your institution's report or slide template if you have one.</p></article>
+        <article class="step"><span class="step-num">3</span><h3>Review and download</h3><p>Check your details, generate your document and download editable files. Re-download later without using another credit.</p></article>
+      </div>
+    </div></section>
+
+    <section class="section" id="standards"><div class="container">
+      <header class="section-heading"><span class="eyebrow">Our standards</span><h2>Accurate, honest and private</h2></header>
+      <div class="steps">
+        <article class="step"><h3>Built only from your records</h3><p>We never invent activities, weeks, supervisors, equipment, results or references. What you observed, assisted with and performed is described accurately.</p></article>
+        <article class="step"><h3>Your institution's format first</h3><p>Where you supply your institution's template, its structure, headings and layout guide your document.</p></article>
+        <article class="step"><h3>Privacy built in</h3><p>We are designing the service to collect only what your documents need and to keep your files private. Full privacy details will be published before launch. Please never share patient details or confidential company information.</p></article>
+      </div>
+    </div></section>
+
+    <section class="final-cta"><h2>Want to know when we launch?</h2><p>Message us and we will let you know as soon as access codes are available.</p><a class="btn btn-gold" href="https://wa.me/2349035589937?text=Hello%20DAVELYX%2C%20please%20let%20me%20know%20when%20the%20SIWES%20report%20generator%20launches." target="_blank" rel="noopener noreferrer">Chat with DAVELYX on WhatsApp</a></section>
   </main>
-  <footer class="footer"><div class="container"><a href="index.html">DAVELYX SIWES PLUG</a> · <a href="index.html#marketplace-section">Marketplace</a></div></footer>
-  <script src="assets/js/siwes-generator.js"></script>
+  <footer class="footer"><div class="container"><div class="footer-main"><div><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES PLUG</small></span></a><p>SIWES support for Nigerian students.</p></div><div class="footer-links"><a href="index.html">Home</a><a href="marketplace.html">Marketplace</a><a href="sell.html">Sell</a></div></div><p class="copyright">© <span id="year"></span> DAVELYX. All rights reserved.</p></div></footer>
+  <a class="whatsapp-float" href="https://wa.me/2349035589937" target="_blank" rel="noopener noreferrer" aria-label="Chat with DAVELYX on WhatsApp">☏</a>
+  <script src="assets/js/app.js"></script>
 </body>
 </html>

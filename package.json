@@ -1,0 +1,23 @@
+{
+  "name": "davelyx-siwes-report",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DAVELYX SIWES PLUG website, marketplace and SIWES document generator.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "vitest": "^5.1.2"
+  }
+}

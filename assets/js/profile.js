@@ -62,5 +62,5 @@ form.addEventListener('submit', async event => {
     return;
   }
   status.textContent = 'Profile saved.';
-  window.location.href = redirectUrl || '/';
+  window.location.href = redirectUrl || new URL('index.html', window.location.href).href;
 });
