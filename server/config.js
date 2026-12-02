@@ -12,6 +12,10 @@ export function loadConfig(env = process.env) {
     openaiModel: env.OPENAI_MODEL || '',
     // Generation is OFF unless explicitly enabled, so no paid call can happen by accident.
     generationEnabled: env.SIWES_GENERATION_ENABLED === 'true',
+    // Offline drafter (no AI, no cost): only honoured without DATABASE_URL, i.e. on a local machine.
+    offlineGeneration: env.SIWES_OFFLINE_GENERATION === 'true' && !env.DATABASE_URL,
+    // Prices (USD per 1M tokens) for the cost estimate shown to the administrator.
+    aiPrices: { inputPerM: Number(env.OPENAI_INPUT_USD_PER_M || 0), outputPerM: Number(env.OPENAI_OUTPUT_USD_PER_M || 0) },
     allowedOrigins: origins,
     trustProxy: env.TRUST_PROXY === 'true',
     requireAdminMfa: env.ADMIN_REQUIRE_MFA !== 'false',

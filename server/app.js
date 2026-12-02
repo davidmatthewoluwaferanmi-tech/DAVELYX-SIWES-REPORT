@@ -3,6 +3,7 @@
 import { getSession, issueBatch, redeemCode, revokeSession, SESSION_HOURS, setCodeStatus } from './access.js';
 import { adminSummary, listCodes, listJobs } from './admin.js';
 import { customerRoutes } from './customer-routes.js';
+import { jobRoutes } from './jobs.js';
 import { requireAdmin } from './admin-auth.js';
 import { safeEqual } from './codes.js';
 import { AppError } from './errors.js';
@@ -10,7 +11,7 @@ import { assertSameOrigin, bearerToken, clientIp, parseCookies, readJson, send, 
 
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 
-export function createApp({ db, config, storage, fetchImpl = fetch, log = console, extraRoutes = [] }) {
+export function createApp({ db, config, storage, fetchImpl = fetch, log = console, extraRoutes = [], generation = {} }) {
   const ctx = { db, config, storage, fetchImpl, log };
 
   const customer = async (req) => {
@@ -79,7 +80,7 @@ export function createApp({ db, config, storage, fetchImpl = fetch, log = consol
       await admin(req);
       send(res, 200, { jobs: await listJobs(db, { status: url.searchParams.get('status'), limit: url.searchParams.get('limit') }) });
     }],
-    ...[...customerRoutes(), ...extraRoutes].map((r) => [r[0], r[1], (req, res, m, url) => r[2](req, res, m, url, { ...ctx, customer, admin })]),
+    ...[...customerRoutes(), ...jobRoutes(generation), ...extraRoutes].map((r) => [r[0], r[1], (req, res, m, url) => r[2](req, res, m, url, { ...ctx, customer, admin })]),
   ];
 
   return async function handle(req, res) {
