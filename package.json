@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev-server.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "check": "npm run lint && npm test"

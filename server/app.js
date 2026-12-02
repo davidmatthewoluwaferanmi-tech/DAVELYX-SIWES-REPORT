@@ -2,6 +2,7 @@
 // or a serverless adapter. Returns false for non-/api requests.
 import { getSession, issueBatch, redeemCode, revokeSession, SESSION_HOURS, setCodeStatus } from './access.js';
 import { adminSummary, listCodes, listJobs } from './admin.js';
+import { customerRoutes } from './customer-routes.js';
 import { requireAdmin } from './admin-auth.js';
 import { safeEqual } from './codes.js';
 import { AppError } from './errors.js';
@@ -9,8 +10,8 @@ import { assertSameOrigin, bearerToken, clientIp, parseCookies, readJson, send, 
 
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 
-export function createApp({ db, config, fetchImpl = fetch, log = console, extraRoutes = [] }) {
-  const ctx = { db, config, fetchImpl, log };
+export function createApp({ db, config, storage, fetchImpl = fetch, log = console, extraRoutes = [] }) {
+  const ctx = { db, config, storage, fetchImpl, log };
 
   const customer = async (req) => {
     const token = parseCookies(req)[SESSION_COOKIE];
@@ -78,7 +79,7 @@ export function createApp({ db, config, fetchImpl = fetch, log = console, extraR
       await admin(req);
       send(res, 200, { jobs: await listJobs(db, { status: url.searchParams.get('status'), limit: url.searchParams.get('limit') }) });
     }],
-    ...extraRoutes.map((r) => [r[0], r[1], (req, res, m, url) => r[2](req, res, m, url, { ...ctx, customer, admin })]),
+    ...[...customerRoutes(), ...extraRoutes].map((r) => [r[0], r[1], (req, res, m, url) => r[2](req, res, m, url, { ...ctx, customer, admin })]),
   ];
 
   return async function handle(req, res) {
