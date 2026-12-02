@@ -1,7 +1,7 @@
 // Customer order, upload and download routes. Every route resolves the customer's code from the
 // HttpOnly session cookie; nothing a customer sends can select another code's data.
 import { AppError } from './errors.js';
-import { deleteFile, listFiles, listReferences, readOwnedFile, storeUpload } from './files.js';
+import { deleteFile, deleteReference, listFiles, listReferences, readOwnedFile, setReferenceActive, storeUpload } from './files.js';
 import { assertSameOrigin, readJson, readRaw, send, sendFile } from './http.js';
 import { draftWeeksFromText, LIMITS as FILE_LIMITS } from './inspect.js';
 import { CONSENT_VERSION, identityChanged, validateOrder } from './order.js';
@@ -109,6 +109,20 @@ export function customerRoutes() {
       await admin(req);
       const { row, buffer } = await readOwnedFile({ db, storage }, m[1], null);
       sendFile(res, buffer, { mime: row.mime, filename: row.filename });
+    }],
+    ['POST', new RegExp(`^/api/admin/references/${UUID}/status$`), async (req, res, m, _url, { db, admin, log }) => {
+      const who = await admin(req);
+      const body = await readJson(req);
+      if (typeof body.active !== 'boolean') throw new AppError(400, 'BAD_REQUEST', 'Send {"active": true} or {"active": false}.');
+      const file = await setReferenceActive(db, m[1], body.active);
+      log.info?.(`Admin ${who.email} set reference ${file.kind} ${file.id} active=${file.active}`);
+      send(res, 200, { file });
+    }],
+    ['DELETE', new RegExp(`^/api/admin/references/${UUID}$`), async (req, res, m, _url, { db, storage, admin, log }) => {
+      const who = await admin(req);
+      const row = await deleteReference({ db, storage }, m[1]);
+      log.info?.(`Admin ${who.email} removed reference ${row.kind} ${m[1]}`);
+      send(res, 200, { ok: true });
     }],
   ];
 }

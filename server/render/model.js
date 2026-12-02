@@ -11,7 +11,7 @@ export function longDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
   return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || '');
 }
-const monthYear = (iso) => { const m = /^(\d{4})-(\d{2})/.exec(String(iso || '')); return m ? `${MONTHS[Number(m[2]) - 1].toUpperCase()}, ${m[1]}` : ''; };
+const monthYear = (iso) => { const m = /^(\d{4})-(\d{2})/.exec(String(iso || '')); return m ? `${MONTHS[Number(m[2]) - 1].toUpperCase()}, ${m[1]}` : String(iso || '').toUpperCase(); };
 const upper = (s) => String(s || '').toUpperCase();
 const stripNumber = (s) => String(s).replace(/^\d+(\.\d+)*\.?\s+/, '');
 

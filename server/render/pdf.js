@@ -51,6 +51,11 @@ function layout(model, fmt, tocPages) {
   const para = (text, { kind = 'general', align = 'justify', font = F.regular, fontSize = size, indent = 0 } = {}) => {
     const t = winAnsi(text);
     const placeholder = kind === 'placeholder';
+    if (kind === 'guide') {
+      doc.font(F.italic).fontSize(fontSize).fillColor('#595959').text(t, margins.left + indent, doc.y, { width: width() - indent, align: 'left', lineGap });
+      doc.fillColor('black').moveDown(0.5);
+      return;
+    }
     doc.font(placeholder ? F.bold : font).fontSize(fontSize);
     const opts = { width: width() - indent, align: placeholder ? 'left' : align, lineGap, paragraphGap: 0 };
     if (placeholder) {

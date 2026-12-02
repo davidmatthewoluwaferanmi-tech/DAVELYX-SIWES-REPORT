@@ -10,6 +10,7 @@ const ROLES = [['', 'Choose…'], ['performed', 'I performed it'], ['assisted', 
 const PRODUCT_NAME = { report: 'Technical Report', slides: 'Presentation Slides', bundle: 'Complete Bundle' };
 const KIND_NAME = { report: 'Technical Report', slides: 'Presentation Slides' };
 const DRAFT_KEY = 'davelyx_siwes_draft';
+const MAX_SUPPORTING = 5;
 
 const state = { step: 'code', session: null, order: null, files: [], jobs: [], warnings: [], weeks: [] };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -185,7 +186,9 @@ $('#logbook-file').addEventListener('change', async (event) => {
 // ---------- step 6: templates ----------
 async function upload(kind, file) {
   const result = await api(`/api/uploads?kind=${kind}`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) } });
-  state.files = state.files.filter((f) => f.kind !== kind).concat(result.file);
+  const kept = state.files.filter((f) => f.kind !== kind);
+  const same = kind === 'supporting_document' ? state.files.filter((f) => f.kind === kind).slice(-(MAX_SUPPORTING - 1)) : [];
+  state.files = kept.concat(same, result.file);
   return result;
 }
 function inspectionHtml(f) {
@@ -207,24 +210,39 @@ function inspectionHtml(f) {
 function renderTemplates() {
   const p = state.session?.product;
   const slots = [];
-  if (p !== 'slides') slots.push(['report_template', 'Report template (Word .docx, or PDF for reference)', '.docx,.pdf']);
-  if (p !== 'report') slots.push(['slides_template', 'Slide template (PowerPoint .pptx)', '.pptx']);
+  if (p !== 'slides') slots.push(['report_template', "My school's report format (Word .docx is best; a PDF is used for its headings only)", '.docx,.pdf']);
+  if (p !== 'report') slots.push(['slides_template', "My school's slide format (PowerPoint .pptx)", '.pptx']);
   $('#template-slots').innerHTML = slots.map(([kind, label, accept]) => {
     const existing = state.files.find((f) => f.kind === kind);
     return `<div><label>${esc(label)}<input type="file" data-kind="${kind}" accept="${accept}"></label>${existing ? inspectionHtml(existing) : ''}</div>`;
   }).join('');
+  renderMaterials();
 }
-$('#template-slots').addEventListener('change', async (event) => {
-  const input = event.target.closest('input[type=file]'); if (!input?.files[0]) return;
-  say('Uploading and checking your template…');
-  try { await upload(input.dataset.kind, input.files[0]); renderTemplates(); say('Template saved. See below what we can and cannot apply.', 'ok'); }
-  catch (error) { say(error.message, 'error'); input.value = ''; }
-});
-$('#template-slots').addEventListener('click', async (event) => {
-  const id = event.target.dataset.removeFile; if (!id) return;
-  try { await api(`/api/uploads/${id}`, { method: 'DELETE' }); state.files = state.files.filter((f) => f.id !== id); renderTemplates(); }
-  catch (error) { say(error.message, 'error'); }
-});
+function fileChip(f) {
+  return `<div class="notice row-between"><span class="small"><strong>${esc(f.filename)}</strong></span><button class="btn small" type="button" data-remove-file="${esc(f.id)}">Remove</button></div>`;
+}
+function renderMaterials() {
+  const p = state.session?.product;
+  const instr = state.files.find((f) => f.kind === 'student_instructions');
+  const support = state.files.filter((f) => f.kind === 'supporting_document');
+  $('#material-slots').innerHTML = `
+    <div><label>Or upload the instructions document (Word .docx or .txt)<input type="file" data-kind="student_instructions" accept=".docx,.txt"></label>${instr ? fileChip(instr) : ''}</div>
+    <div><label>Supporting materials (optional, up to ${MAX_SUPPORTING} Word .docx or .txt files) <span class="hint">Your notes, organisation details or format instructions${p === 'slides' ? ', or your finished SIWES report so the slides match it' : ''}. Remove any patient or confidential information first.</span><input type="file" data-kind="supporting_document" accept=".docx,.txt"></label>${support.map(fileChip).join('')}</div>`;
+}
+for (const box of ['#template-slots', '#material-slots']) {
+  $(box).addEventListener('change', async (event) => {
+    const input = event.target.closest('input[type=file]'); if (!input?.files[0]) return;
+    const isTemplate = input.dataset.kind.endsWith('_template');
+    say(isTemplate ? 'Uploading and checking your format…' : 'Uploading your file…');
+    try { await upload(input.dataset.kind, input.files[0]); renderTemplates(); say(isTemplate ? 'Format saved. See below what we can and cannot apply.' : 'File saved.', 'ok'); }
+    catch (error) { say(error.message, 'error'); input.value = ''; }
+  });
+  $(box).addEventListener('click', async (event) => {
+    const id = event.target.dataset.removeFile; if (!id) return;
+    try { await api(`/api/uploads/${id}`, { method: 'DELETE' }); state.files = state.files.filter((f) => f.id !== id); renderTemplates(); }
+    catch (error) { say(error.message, 'error'); }
+  });
+}
 
 // ---------- step 7: review ----------
 function collectOrder() {
@@ -232,7 +250,7 @@ function collectOrder() {
   const ex = $('#extras-form');
   return {
     ...d, weeks: state.weeks,
-    references: ex.references.value.split('\n').map((s) => s.trim()).filter(Boolean),
+    references: $('#references-form').references.value.split('\n').map((s) => s.trim()).filter(Boolean),
     instructions: ex.instructions.value.trim(),
     consent: $('#consent-form').consent.checked,
   };
@@ -249,7 +267,13 @@ function renderReview() {
     row('Industry supervisor', o.training.supervisor_name ? `${o.training.supervisor_name}${o.training.supervisor_position ? `, ${o.training.supervisor_position}` : ''}` : 'Not given (a blank will be left)'),
     `<dt>Weekly activities</dt><dd>${o.weeks.map((w) => `<p><strong>Week ${esc(w.week)}</strong>${w.dates ? ` (${esc(w.dates)})` : ''}</p><ul>${w.activities.map((a) => `<li>${esc(a.text)} <em class="small">(${esc(roleLabel[a.role] || '')})</em></li>`).join('')}</ul>`).join('')}</dd>`,
     row('References', o.references.length ? `${o.references.length} supplied` : 'None (none will be invented)'),
-    row('Templates', state.files.filter((f) => f.kind.endsWith('_template')).map((f) => f.filename).join(', ') || 'DAVELYX default format'),
+    row('Tools used', o.training.tools_used),
+    row('Challenges', o.training.challenges),
+    row('Solutions', o.training.solutions),
+    row('Your contribution', o.training.contribution),
+    row('Format', state.files.filter((f) => f.kind.endsWith('_template')).map((f) => f.filename).join(', ') || 'DAVELYX default format'),
+    row('Lecturer instructions', [o.instructions ? 'typed instructions' : '', ...state.files.filter((f) => f.kind === 'student_instructions').map((f) => f.filename)].filter(Boolean).join(', ')),
+    row('Supporting materials', state.files.filter((f) => f.kind === 'supporting_document').map((f) => f.filename).join(', ')),
   ].join('');
   $('#review-warnings').innerHTML = state.warnings.length ? `<div class="notice"><strong>Please check:</strong><ul>${state.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
 }
@@ -272,6 +296,18 @@ $('#confirm-order').addEventListener('click', async () => {
 
 // ---------- step 8-9: generate and download ----------
 function kindsFor(product) { return product === 'bundle' ? ['report', 'slides'] : [product]; }
+/** What the latest finished job of each kind could not fill in or copy, so the student knows what to check. */
+function jobNotes() {
+  const latest = {};
+  for (const j of state.jobs || []) if (j.status === 'succeeded' && !latest[j.kind] && j.validation) latest[j.kind] = j.validation;
+  return Object.entries(latest).map(([kind, v]) => {
+    const items = [];
+    if (v.placeholders) items.push(`${v.placeholders} place${v.placeholders === 1 ? '' : 's'} marked "Needs your input" (highlighted in the Word file). Fill these in before you submit.`);
+    for (const n of v.formatNotes || []) items.push(n);
+    if (v.removed) items.push(`${v.removed} sentence${v.removed === 1 ? ' was' : 's were'} left out because they could not be checked against your records.`);
+    return items.length ? `<div class="notice"><strong>Notes on your ${esc(KIND_NAME[kind] || kind)}:</strong><ul class="small">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : '';
+  }).join('');
+}
 const OUTPUT_LABEL = { output_docx: 'Word document (.docx)', output_pdf: 'PDF (.pdf)', output_pptx: 'PowerPoint (.pptx)' };
 function renderGenerate() {
   if (!state.session) return;
@@ -281,7 +317,7 @@ function renderGenerate() {
     const done = state.files.some((f) => f.kind === (kind === 'report' ? 'output_docx' : 'output_pptx'));
     return `<div class="row-between notice"><span><strong>${KIND_NAME[kind]}</strong><br><span class="small">${c.remaining} generation${c.remaining === 1 ? '' : 's'} left${done ? ' · already generated: downloads below never use a credit' : ''}</span></span>
       <button class="btn btn-gold" type="button" data-generate="${kind}" ${c.remaining < 1 || !state.order?.consent ? 'disabled' : ''}>${done ? 'Generate again' : 'Generate'}</button></div>`;
-  }).join('') + (state.order?.consent ? '' : '<p class="muted">Confirm your details on the Review step first.</p>');
+  }).join('') + (state.order?.consent ? '' : '<p class="muted">Confirm your details on the Review step first.</p>') + jobNotes();
   renderDownloads();
 }
 function renderDownloads() {
@@ -323,7 +359,7 @@ function fillForms(o) {
   for (const [g, obj] of [['student', o.student], ['training', o.training]]) for (const [k, v] of Object.entries(obj || {})) setField(`${g}.${k}`, v);
   state.weeks = (o.weeks || []).map((w) => ({ week: w.week, dates: w.dates || '', activities: (w.activities || []).map((a) => ({ text: a.text, role: a.role })) }));
   const ex = $('#extras-form');
-  ex.references.value = (o.references || []).join('\n');
+  $('#references-form').references.value = (o.references || []).join('\n');
   ex.instructions.value = o.instructions || '';
   renderWeeks();
 }

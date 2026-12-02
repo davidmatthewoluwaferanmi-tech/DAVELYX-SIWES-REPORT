@@ -25,6 +25,8 @@ async function templateStyles(templateBuffer) {
 }
 
 function bodyParagraph(p, fmt) {
+  // "guide" = instructions in the blank default template (grey italic, not an alert).
+  if (p.kind === 'guide') return new Paragraph({ alignment: AlignmentType.LEFT, children: [new TextRun({ text: p.text, italics: true, color: '595959' })] });
   const placeholder = p.kind === 'placeholder';
   return new Paragraph({
     style: placeholder ? 'NeedsInput' : undefined,

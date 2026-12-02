@@ -47,6 +47,26 @@ export async function listReferences(db) {
   return rows;
 }
 
+/** Make one reference version the one generation uses (deactivating the others of its kind), or switch it off. */
+export async function setReferenceActive(db, fileId, active) {
+  return db.tx(async (t) => {
+    const { rows: [row] } = await t.query(`select id, kind from siwes.files where id = $1 and owner = 'admin' and deleted_at is null for update`, [fileId]);
+    if (!row) throw new AppError(404, 'FILE_NOT_FOUND', 'File not found.');
+    if (active) await t.query(`update siwes.files set active = false where owner = 'admin' and kind = $1 and id <> $2 and deleted_at is null`, [row.kind, fileId]);
+    const { rows: [out] } = await t.query(`update siwes.files set active = $2 where id = $1 returning ${PUBLIC_FIELDS}, active`, [fileId, Boolean(active)]);
+    return out;
+  });
+}
+
+/** Permanently remove an administrator reference document (row marked deleted, stored bytes removed). */
+export async function deleteReference({ db, storage }, fileId) {
+  const { rows: [row] } = await db.query(
+    `update siwes.files set deleted_at = now(), active = false where id = $1 and owner = 'admin' and deleted_at is null returning storage_key, kind`, [fileId]);
+  if (!row) throw new AppError(404, 'FILE_NOT_FOUND', 'File not found.');
+  await storage.remove(row.storage_key).catch(() => {});
+  return row;
+}
+
 /** Read a file the caller owns. codeId = null means administrator access to reference documents. */
 export async function readOwnedFile({ db, storage }, fileId, codeId) {
   const { rows: [row] } = await db.query(

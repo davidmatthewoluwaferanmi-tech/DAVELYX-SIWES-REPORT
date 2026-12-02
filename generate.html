@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="assets/css/siwes-app.css">
 </head>
 <body>
-  <header class="site-header"><nav class="nav container" aria-label="Main navigation"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES GENERATOR</small></span></a><div class="nav-links"><a href="siwes.html">About</a><a href="privacy.html">Privacy</a></div><button id="end-session" class="btn nav-cta" type="button" hidden>Finish &amp; sign out</button></nav></header>
+  <header class="site-header"><nav class="nav container" aria-label="Main navigation"><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES GENERATOR</small></span></a><div class="nav-links"><a href="siwes.html">About</a><a href="siwes-format.html">Default Format</a><a href="privacy.html">Privacy</a></div><button id="end-session" class="btn nav-cta" type="button" hidden>Finish &amp; sign out</button></nav></header>
   <main class="app-shell container">
     <ol class="stepper" id="stepper" aria-label="Progress"></ol>
     <p id="status" class="app-status" role="status" aria-live="polite"></p>
@@ -59,6 +59,13 @@
           <label>Start date<input name="training.start_date" type="date" required></label>
           <label>End date<input name="training.end_date" type="date" required></label>
         </fieldset>
+        <fieldset><legend>More about your training (optional)</legend>
+          <p class="muted small">Write in your own words. We only use what you write here; leave a box empty if it does not apply.</p>
+          <label>Tools, equipment and software you used<textarea name="training.tools_used" maxlength="1500" rows="3" placeholder="e.g. multimeter, soldering iron, Microsoft Excel"></textarea></label>
+          <label>Challenges you faced<textarea name="training.challenges" maxlength="1500" rows="3"></textarea></label>
+          <label>How the challenges were solved<textarea name="training.solutions" maxlength="1500" rows="3"></textarea></label>
+          <label>Your contribution to the organisation<textarea name="training.contribution" maxlength="1500" rows="3"></textarea></label>
+        </fieldset>
       </form>
       <div class="wizard-nav"><span></span><button class="btn btn-gold" type="button" data-next>Continue to weekly activities</button></div>
     </section>
@@ -78,12 +85,16 @@
 
     <!-- 6: templates, references and instructions -->
     <section class="app-card" data-step="extras" hidden>
-      <h2>Your institution's format (optional)</h2>
-      <p class="muted">If your department gave you a report or slide template, upload it. We will follow its page setup, headings and styles where we can, and tell you exactly what we could not apply.</p>
+      <h2>Upload My School's Format (optional)</h2>
+      <p class="muted">If you do not upload anything, we use the <a href="siwes-format.html" target="_blank">DAVELYX default SIWES format</a> (A4, Times New Roman 12 pt, 1.5 line spacing, 1-inch margins, five chapters). If your school or department gave you a format, upload it. We will follow its page setup, headings and styles where we can, and tell you exactly what we could not copy. Complicated designs may not be reproduced perfectly.</p>
       <div id="template-slots" class="app-form"></div>
+      <h3>Additional Instructions From My Lecturer or Department</h3>
       <form id="extras-form" class="app-form">
+        <label>Type the instructions <span class="hint">e.g. "Chapter two must describe the organisation's structure". These guide the structure and layout; they cannot make us invent activities or skip safety and privacy checks.</span><textarea name="instructions" rows="4" maxlength="4000"></textarea></label>
+      </form>
+      <div id="material-slots" class="app-form"></div>
+      <form id="references-form" class="app-form">
         <label>References you actually used <span class="hint">One per line: textbooks, manuals, standards, websites. Leave empty if none: we never invent references.</span><textarea name="references" rows="5"></textarea></label>
-        <label>Instructions from your lecturer or department <span class="hint">e.g. "Use five chapters", "Chapter two must describe the organisation's structure".</span><textarea name="instructions" rows="4" maxlength="4000"></textarea></label>
       </form>
       <div class="wizard-nav"><button class="btn" type="button" data-back>Back</button><button class="btn btn-gold" type="button" data-next>Review my details</button></div>
     </section>
@@ -109,7 +120,7 @@
       <div class="wizard-nav"><button class="btn" type="button" data-back>Back to review</button><span></span></div>
     </section>
   </main>
-  <footer class="footer"><div class="container"><div class="footer-main"><div><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES PLUG</small></span></a></div><div class="footer-links"><a href="siwes.html">About</a><a href="privacy.html">Privacy</a><a href="https://wa.me/2349035589937" target="_blank" rel="noopener noreferrer">WhatsApp support</a></div></div></div></footer>
+  <footer class="footer"><div class="container"><div class="footer-main"><div><a class="brand" href="index.html"><span class="brand-mark">D</span><span>DAVELYX<small>SIWES PLUG</small></span></a></div><div class="footer-links"><a href="siwes.html">About</a><a href="siwes-format.html">Default SIWES Format</a><a href="privacy.html">Privacy</a><a href="https://wa.me/2349035589937" target="_blank" rel="noopener noreferrer">WhatsApp support</a></div></div></div></footer>
   <script src="assets/js/generate.js" defer></script>
 </body>
 </html>

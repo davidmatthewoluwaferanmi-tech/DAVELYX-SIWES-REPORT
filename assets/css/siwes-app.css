@@ -53,3 +53,4 @@ td code{font-size:13px;white-space:nowrap}
 .progress-bar span{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
 .download-list{display:grid;gap:10px;margin-top:12px}
 @media(max-width:760px){.batch-grid,.product-choice{grid-template-columns:1fr}.activity-row{grid-template-columns:1fr}.wizard-nav .btn{flex:1}}
+.reference-grid{display:grid;gap:16px}.reference-slot{border:1px solid rgba(13,34,27,.12);border-radius:12px;padding:14px}.reference-slot h3{margin:0 0 4px}

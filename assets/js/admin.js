@@ -97,7 +97,7 @@ async function enter() {
 
 // ---- Dashboard data ----
 async function refresh() {
-  await Promise.all([loadSummary(), loadCodes(), loadJobs()]).catch((e) => say(e.message, 'error'));
+  await Promise.all([loadSummary(), loadCodes(), loadJobs(), loadReferences()]).catch((e) => say(e.message, 'error'));
 }
 $('refresh').addEventListener('click', refresh);
 
@@ -207,4 +207,63 @@ $('clear-codes').addEventListener('click', () => {
   lastBatch = null; $('batch-rows').innerHTML = ''; $('batch-result').hidden = true;
   say('Codes hidden from this page.');
 });
+// ---- Reference documents (private examples, default template, writing instructions) ----
+const REFERENCE_SLOTS = [
+  ['reference_report', 'Example technical report', 'A completed, good-quality SIWES report (Word .docx). Guides the writing style, simple English, depth and tables.', '.docx'],
+  ['reference_template', 'Default report template', 'The official institutional template (Word .docx). Its chapter and section headings and the guidance under them become the default structure. Page size and fonts stay on the DAVELYX default (A4, Times New Roman 12 pt, 1.5 spacing, 1-inch margins).', '.docx'],
+  ['reference_slides', 'Example presentation', 'A good SIWES presentation (PowerPoint .pptx). Guides slide style and theme colours.', '.pptx'],
+  ['reference_instructions', 'Writing instructions', 'Extra rules for the writer (Word .docx or .txt).', '.docx,.txt'],
+];
+let references = [];
+async function loadReferences() {
+  ({ references } = await api('/api/admin/references'));
+  $('reference-panel').innerHTML = REFERENCE_SLOTS.map(([kind, title, help, accept]) => {
+    const versions = references.filter((r) => r.kind === kind);
+    const rows = versions.map((r) => `<tr><td>${esc(r.filename)}</td><td>${fmtDate(r.created_at)}</td><td>${(r.size_bytes / 1024).toFixed(0)} KB</td>
+      <td>${r.active ? '<span class="pill">In use</span>' : '<span class="pill off">Not used</span>'}</td>
+      <td class="row-gap"><button class="btn small" type="button" data-ref-download="${esc(r.id)}" data-name="${esc(r.filename)}">Download</button>
+      ${r.active ? `<button class="btn small" type="button" data-ref-active="false" data-id="${esc(r.id)}">Stop using</button>` : `<button class="btn small" type="button" data-ref-active="true" data-id="${esc(r.id)}">Use this version</button>`}
+      <button class="btn small" type="button" data-ref-delete="${esc(r.id)}" data-name="${esc(r.filename)}">Remove</button></td></tr>`).join('');
+    return `<div class="reference-slot"><h3>${esc(title)}</h3><p class="muted small">${esc(help)}</p>
+      <label>Upload a new version<input type="file" data-ref-kind="${kind}" accept="${accept}"></label>
+      ${versions.length ? `<div class="table-wrap"><table><thead><tr><th>File</th><th>Uploaded</th><th>Size</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted small">Nothing uploaded: the built-in DAVELYX default is used.</p>'}</div>`;
+  }).join('');
+}
+$('refresh-references').addEventListener('click', () => loadReferences().catch((e) => say(e.message, 'error')));
+$('reference-panel').addEventListener('change', async (event) => {
+  const input = event.target.closest('input[data-ref-kind]'); const file = input?.files[0]; if (!file) return;
+  say(`Uploading ${file.name}…`);
+  try {
+    const res = await fetch(`/api/admin/references?kind=${encodeURIComponent(input.dataset.refKind)}`, {
+      method: 'POST', body: file,
+      headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    say(`${file.name} uploaded and now in use for new generations.`, 'ok');
+    await loadReferences();
+  } catch (error) { say(error.message, 'error'); }
+  finally { input.value = ''; }
+});
+$('reference-panel').addEventListener('click', async (event) => {
+  const b = event.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.refDownload) {
+      const res = await fetch(`/api/admin/references/${b.dataset.refDownload}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = b.dataset.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } else if (b.dataset.refActive) {
+      await api(`/api/admin/references/${b.dataset.id}/status`, { method: 'POST', body: JSON.stringify({ active: b.dataset.refActive === 'true' }) });
+      say(b.dataset.refActive === 'true' ? 'This version is now used for new generations.' : 'This file is no longer used. The DAVELYX default applies unless another version is in use.', 'ok');
+      await loadReferences();
+    } else if (b.dataset.refDelete) {
+      if (!confirm(`Permanently remove "${b.dataset.name}"? This cannot be undone.`)) return;
+      await api(`/api/admin/references/${b.dataset.refDelete}`, { method: 'DELETE' });
+      say('Reference removed.', 'ok');
+      await loadReferences();
+    }
+  } catch (error) { say(error.message, 'error'); }
+});
+
 window.addEventListener('beforeunload', (event) => { if (lastBatch) { event.preventDefault(); event.returnValue = ''; } });

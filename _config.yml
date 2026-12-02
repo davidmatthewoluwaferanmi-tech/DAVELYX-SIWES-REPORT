@@ -16,3 +16,6 @@ exclude:
   - supabase-launch-schema.sql
   - supabase-launch-upgrade.sql
   - supabase-messaging-inbox.sql
+  - server
+  - supabase
+  - SIWES-REFERENCE

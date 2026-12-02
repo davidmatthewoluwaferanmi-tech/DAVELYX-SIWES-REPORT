@@ -52,7 +52,7 @@ describe('host configuration', () => {
 
   it('GitHub Pages (current live site) excludes SQL, tooling and tests', () => {
     const config = read('_config.yml');
-    for (const name of ['package.json', 'scripts', 'tests', 'supabase-schema.sql', 'supabase-launch-schema.sql', 'supabase-launch-upgrade.sql', 'supabase-messaging-inbox.sql']) {
+    for (const name of ['package.json', 'scripts', 'tests', 'server', 'supabase', 'SIWES-REFERENCE', 'supabase-schema.sql', 'supabase-launch-schema.sql', 'supabase-launch-upgrade.sql', 'supabase-messaging-inbox.sql']) {
       expect(config).toContain(`- ${name}`);
     }
   });
