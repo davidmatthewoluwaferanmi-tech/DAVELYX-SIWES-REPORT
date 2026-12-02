@@ -60,6 +60,11 @@ export function validateOrder(input, { product }) {
     organisation_profile: field(errors, t, 'organisation_profile', 'About the organisation', { max: 2000 }),
     supervisor_name: field(errors, t, 'supervisor_name', 'Industry supervisor', { max: 120 }),
     supervisor_position: field(errors, t, 'supervisor_position', 'Supervisor position', { max: 120 }),
+    // Optional, in the student's own words. Empty fields become clearly marked "Needs your input" notes.
+    tools_used: field(errors, t, 'tools_used', 'Tools, equipment and software you used', { max: 1500 }),
+    challenges: field(errors, t, 'challenges', 'Challenges you faced', { max: 1500 }),
+    solutions: field(errors, t, 'solutions', 'How you handled the challenges', { max: 1500 }),
+    contribution: field(errors, t, 'contribution', 'Your contribution to the organisation', { max: 1500 }),
     start_date: clean(t.start_date, 10),
     end_date: clean(t.end_date, 10),
   };
@@ -99,6 +104,7 @@ export function validateOrder(input, { product }) {
 
   for (const w of weeks) for (const a of w.activities) warnings.push(...sensitiveWarnings(a.text, `Week ${w.week}, activity "${a.text.slice(0, 40)}…"`));
   warnings.push(...sensitiveWarnings(training.organisation_profile, 'About the organisation'));
+  for (const [k, label] of [['challenges', 'Challenges'], ['solutions', 'How you handled the challenges'], ['contribution', 'Your contribution']]) warnings.push(...sensitiveWarnings(training[k], label));
   warnings.push(...sensitiveWarnings(instructions, 'Your instructions'));
   if (!training.supervisor_name) warnings.push('No industry supervisor name given: the report will leave a clearly marked blank for it.');
   if (references.length === 0 && product !== 'slides') warnings.push('No references supplied: the report will not invent any. Add the books, manuals or websites you actually used if your institution requires references.');

@@ -19,14 +19,16 @@ export async function storeUpload({ db, storage, config }, { owner, codeId = nul
   const sha256 = createHash('sha256').update(buffer).digest('hex');
   const { text, ...storedInspection } = inspection; // never keep extracted text in the database row
   const previous = await db.query(
-    `select id, storage_key from siwes.files where owner = $1 and kind = $2 and active and deleted_at is null and ${owner === 'admin' ? 'code_id is null' : 'code_id = $3'}`,
+    `select id, storage_key from siwes.files where owner = $1 and kind = $2 and active and deleted_at is null and ${owner === 'admin' ? 'code_id is null' : 'code_id = $3'} order by created_at`,
     owner === 'admin' ? [owner, kind] : [owner, kind, codeId]);
   const { rows: [row] } = await db.query(
     `insert into siwes.files (id, code_id, owner, kind, filename, mime, size_bytes, sha256, storage_key, inspection, delete_after)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, case when $3 = 'admin' then null else now() + make_interval(days => $11) end)
      returning ${PUBLIC_FIELDS}`,
     [id, codeId, owner, kind, safeFilename(filename, ext), mime, buffer.length, sha256, key, JSON.stringify(storedInspection), config.retentionDays || 30]);
-  for (const p of previous.rows) {
+  // Most kinds hold one file (a new upload replaces the old); supporting documents keep the latest five.
+  const replaced = kind === 'supporting_document' ? previous.rows.slice(0, Math.max(0, previous.rows.length - 4)) : previous.rows;
+  for (const p of replaced) {
     if (owner === 'admin') await db.query('update siwes.files set active = false where id = $1', [p.id]); // keep history of references
     else await deleteFile({ db, storage }, p.id, codeId);
   }

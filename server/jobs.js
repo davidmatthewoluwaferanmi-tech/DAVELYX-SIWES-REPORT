@@ -56,6 +56,20 @@ async function fileText(ctx, fileId, codeId, maxChars) {
   } catch { return ''; }
 }
 
+/** Text from the student's own instruction and supporting documents (computed once per job). */
+async function studentMaterialFor(ctx, job, content) {
+  const material = { instructions: '', supporting: '' };
+  for (const f of content.studentFiles || []) {
+    const text = await fileText(ctx, f.id, job.code_id, 12000);
+    if (!text) continue;
+    if (f.kind === 'student_instructions') material.instructions += `${text}\n`;
+    else material.supporting += `${text}\n`;
+  }
+  material.instructions = material.instructions.slice(0, 6000);
+  material.supporting = material.supporting.slice(0, 12000);
+  return material;
+}
+
 /** Style guidance from the administrator's instructions and example document (computed once per job). */
 async function styleNotesFor(ctx, job, content) {
   const parts = [];
@@ -117,6 +131,7 @@ function summary(content) {
   return {
     placeholders: paragraphs.filter((p) => p.kind === 'placeholder').length,
     removed: content.removed.length,
+    readabilityWarnings: content.styleWarnings || 0,
     removedReasons: content.removed.slice(0, 50),
     outlineSource: content.outline?.source || content.slideSource || null,
     formatSource: content.formatting?.source || 'davelyx_default',
@@ -143,6 +158,7 @@ async function step(ctx, job) {
   if (!draftingDone) {
     const llm = llmFor(ctx);
     if (!llm) throw new AppError(503, 'GENERATION_DISABLED', 'Generation is not switched on yet.');
+    if (content.material === undefined) content.material = await studentMaterialFor(ctx, job, content);
     if (content.styleNotes === undefined) content.styleNotes = await styleNotesFor(ctx, job, content);
     const referenceText = await fileText(ctx, content.referenceFileId, job.code_id, 200000);
     const result = await draftNext({ llm, content, order, styleNotes: content.styleNotes, referenceText, budgetMs: ctx.budgetMs ?? 40000 });

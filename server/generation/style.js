@@ -63,12 +63,13 @@ export function reportStyleGuide(referenceText, inspection) {
   const numbered = headings.filter((h) => /^\d+(\.\d+)+\s/.test(h)).length;
   const tables = (referenceText.match(/^\s*table\s+\d/gim) || []).length;
   const figures = (referenceText.match(/^\s*(figure|fig\.)\s+\d/gim) || []).length;
-  const density = (p) => (p.match(/\b[a-z]{9,}\b/g) || []).length / words(p);
+  const avgWordLength = (p) => p.replace(/[^a-z\s]/gi, '').split(/\s+/).filter(Boolean).reduce((n, w, _i, all) => n + w.length / all.length, 0);
 
-  // Up to three technical explanation paragraphs (no first person) as redacted style samples.
+  // Up to three general paragraphs (no "I"/"my": nothing about that student's own work) as redacted
+  // samples, preferring the simplest wording, because DAVELYX writes for ND1 students.
   const samples = paras
-    .filter((p) => !/\b(I|my|me|we|our)\b/.test(p) && words(p) >= 40 && words(p) <= 170)
-    .sort((a, b) => density(b) - density(a))
+    .filter((p) => !/\b(I|my|me|mine)\b/.test(p) && words(p) >= 30 && words(p) <= 170)
+    .sort((a, b) => avgWordLength(a) - avgWordLength(b))
     .slice(0, 3)
     .map((p) => redact(p, vocab));
 

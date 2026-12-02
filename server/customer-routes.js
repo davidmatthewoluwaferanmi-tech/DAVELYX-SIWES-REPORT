@@ -7,8 +7,8 @@ import { draftWeeksFromText, LIMITS as FILE_LIMITS } from './inspect.js';
 import { CONSENT_VERSION, identityChanged, validateOrder } from './order.js';
 
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
-const CUSTOMER_KINDS = { logbook: ['report', 'slides', 'bundle'], report_template: ['report', 'bundle'], slides_template: ['slides', 'bundle'] };
-const REFERENCE_KINDS = ['reference_report', 'reference_slides', 'reference_instructions'];
+const CUSTOMER_KINDS = { logbook: ['report', 'slides', 'bundle'], student_instructions: ['report', 'slides', 'bundle'], supporting_document: ['report', 'slides', 'bundle'], report_template: ['report', 'bundle'], slides_template: ['slides', 'bundle'] };
+const REFERENCE_KINDS = ['reference_report', 'reference_slides', 'reference_instructions', 'reference_template'];
 
 export async function loadOrder(db, codeId) {
   const { rows: [o] } = await db.query('select * from siwes.orders where code_id = $1', [codeId]);

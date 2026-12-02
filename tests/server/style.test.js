@@ -58,14 +58,19 @@ describe('formatting source', () => {
   const docxTpl = { id: 't1', filename: 'uni.docx', inspection: { format: 'docx', applied: { font: 'Arial' }, unsupported: ['Text boxes'] } };
   const pdfTpl = { id: 't2', filename: 'uni.pdf', inspection: { format: 'pdf', applied: {} } };
   const example = { id: 'e1', inspection: { format: 'docx', applied: { font: 'Cambria' } } };
+  const exampleDeck = { id: 'e2', inspection: { format: 'pptx', applied: { headingFont: 'Georgia' } } };
+  const deck = { id: 't3', filename: 'school.pptx', inspection: { format: 'pptx', applied: {}, unsupported: [] } };
   it('prefers the student template, then the example document, then the DAVELYX default', () => {
     expect(chooseFormatting('report', { student: docxTpl, example })).toMatchObject({ source: 'student_template', fileId: 't1', applied: { font: 'Arial' } });
-    expect(chooseFormatting('report', { example })).toMatchObject({ source: 'example_document', fileId: 'e1' });
+    // Reports never take page formatting from the example report: the DAVELYX default applies.
+    expect(chooseFormatting('report', { example })).toMatchObject({ source: 'davelyx_default', fileId: null });
+    expect(chooseFormatting('slides', { student: deck, example: exampleDeck })).toMatchObject({ source: 'student_template', fileId: 't3' });
+    expect(chooseFormatting('slides', { example: exampleDeck })).toMatchObject({ source: 'example_document', fileId: 'e2' });
     expect(chooseFormatting('report', {})).toMatchObject({ source: 'davelyx_default', fileId: null });
   });
   it('explains when a PDF template cannot be applied', () => {
     const f = chooseFormatting('report', { student: pdfTpl, example });
-    expect(f.source).toBe('example_document');
-    expect(f.notes[0]).toMatch(/uni\.pdf could not be applied automatically/);
+    expect(f.source).toBe('davelyx_default');
+    expect(f.notes[0]).toMatch(/"uni\.pdf" could not be applied automatically/);
   });
 });

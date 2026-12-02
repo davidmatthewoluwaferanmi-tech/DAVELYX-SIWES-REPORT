@@ -8,7 +8,7 @@ import JSZip from 'jszip';
 import { AppError } from './errors.js';
 
 export const LIMITS = {
-  maxBytes: { logbook: 10e6, report_template: 10e6, slides_template: 25e6, reference_report: 15e6, reference_slides: 30e6, reference_instructions: 2e6 },
+  maxBytes: { logbook: 10e6, report_template: 10e6, slides_template: 25e6, reference_report: 15e6, reference_slides: 30e6, reference_instructions: 2e6, reference_template: 10e6, student_instructions: 5e6, supporting_document: 10e6 },
   maxZipEntries: 3000,
   maxUncompressed: 150e6,
   maxRatio: 120,
@@ -20,6 +20,9 @@ export const ALLOWED = {
   reference_report: ['docx'],
   reference_slides: ['pptx'],
   reference_instructions: ['docx', 'txt'],
+  reference_template: ['docx'],
+  student_instructions: ['docx', 'txt'],
+  supporting_document: ['docx', 'txt'],
 };
 export const MIME = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -94,7 +97,7 @@ export async function docxParagraphs(zip) {
 
 const twipsToCm = (v) => Math.round((Number(v) / 567) * 100) / 100;
 
-export async function inspectDocx(buffer) {
+export async function inspectDocx(buffer, { withGuidance = false } = {}) {
   const zip = await openZip(buffer);
   const { doc, paragraphs } = await docxParagraphs(zip);
   const styles = (await xml(zip, 'word/styles.xml')) || '';
@@ -105,7 +108,15 @@ export async function inspectDocx(buffer) {
   const defaultFont = /<w:docDefaults>[\s\S]*?<w:rFonts[^>]*w:ascii="([^"]+)"/.exec(styles)?.[1] || null;
   const defaultSize = /<w:docDefaults>[\s\S]*?<w:sz w:val="(\d+)"/.exec(styles)?.[1];
   const headingStyle = (p) => /^(Heading|Title|Subtitle)/i.test(p.style) || p.outline !== null;
-  const headings = paragraphs.filter(headingStyle).map((p) => ({ level: p.outline ?? (Number(/(\d)$/.exec(p.style)?.[1]) - 1 || 0), text: p.text.slice(0, 200), style: p.style }));
+  const headings = [];
+  for (const p of paragraphs) {
+    if (headingStyle(p)) headings.push({ level: p.outline ?? (Number(/(\d)$/.exec(p.style)?.[1]) - 1 || 0), text: p.text.slice(0, 200), style: p.style });
+    // Templates only: the instruction text written under each heading guides that section.
+    else if (withGuidance && headings.length) {
+      const h = headings[headings.length - 1];
+      h.guide = `${h.guide ? `${h.guide} ` : ''}${p.text}`.slice(0, 700);
+    }
+  }
 
   const unsupported = [];
   const count = (re) => (doc.match(re) || []).length;
@@ -207,7 +218,7 @@ export async function validateUpload(kind, buffer, filename = '') {
   const named = /\.([a-z0-9]{2,5})$/i.exec(filename)?.[1]?.toLowerCase();
   if (named && named !== ext && !(named === 'text' && ext === 'txt')) throw reject(`The file content (${ext}) does not match its name (.${named}).`);
 
-  const inspection = ext === 'docx' ? await inspectDocx(buffer) : ext === 'pptx' ? await inspectPptx(buffer) : ext === 'pdf' ? inspectPdf(buffer) : inspectText(buffer);
+  const inspection = ext === 'docx' ? await inspectDocx(buffer, { withGuidance: ['report_template', 'reference_template'].includes(kind) }) : ext === 'pptx' ? await inspectPptx(buffer) : ext === 'pdf' ? inspectPdf(buffer) : inspectText(buffer);
   return { ext, mime: MIME[ext], inspection };
 }
 

@@ -7,3 +7,7 @@ coverage/
 .vercel/
 .local/
 *.log
+
+# Private administrator reference documents: never commit
+SIWES-REFERENCE/
+*.private.docx

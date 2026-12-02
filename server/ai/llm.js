@@ -45,26 +45,51 @@ export function openaiLlm({ apiKey, model, fetchImpl = fetch, timeoutMs = 90000 
 }
 
 // ---------- Offline drafting (deterministic, from the student's own words) ----------
-const VERB = { performed: 'I carried out', assisted: 'I assisted with', observed: 'I observed', learned: 'I studied the theory of' };
+// Simple, honest wording for each role (ND1 level). The activity text stays in the student's words.
+const LEAD = { performed: 'I did this task myself', assisted: 'I helped with this task', observed: 'I watched this being done', learned: 'I learned about this' };
+const BULLET = { performed: 'Did', assisted: 'Helped with', observed: 'Watched', learned: 'Learned about' };
 const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const trimStop = (s) => s.replace(/[.\s]+$/, '');
+
+// Accurate general text that needs no student facts.
+const GENERAL = {
+  'general:siwes_background': [
+    'The Student Industrial Work Experience Scheme (SIWES) is a training programme for students in Nigerian universities, polytechnics and colleges of education. It is managed by the Industrial Training Fund (ITF).',
+    'In school, students learn a lot in the classroom. But knowing something in class is not the same as doing it at work. SIWES helps to close this gap. It places students in real workplaces, where they see how work is done and take part in it.',
+  ],
+  'general:siwes_objectives': [
+    'SIWES has a few main objectives. It lets students see how work is done in a real workplace. It helps them use what they learned in class. It helps them learn skills they can use in a job. It lets them use tools and equipment that their school may not have. It also prepares them for work after school.',
+  ],
+  safety: ['Every workplace has rules that keep people safe and help work go well. Workers are expected to come on time, follow instructions, keep private information private and use protective equipment where it is needed.'],
+  recommendations: [
+    'The training organisation should keep giving students clear tasks and regular guidance. The institution should prepare students before they start their training. The SIWES Directorate and the ITF should continue to visit and support students during their placement. Future SIWES students should come to work on time, ask questions and write in their logbook every day.',
+  ],
+};
+const NOTE_FIELD = { tools: 'tools_used', challenges: 'challenges', solutions: 'solutions', contribution: 'contribution' };
 
 export function offlineLlm() {
   return {
     model: 'offline-drafter',
     async complete({ name, user }) {
-      const req = JSON.parse(user.slice(user.indexOf('{')));
+      const repairAt = user.indexOf('\n\nYOUR PREVIOUS ANSWER');
+      const req = JSON.parse(user.slice(user.indexOf('{'), repairAt > 0 ? repairAt : undefined));
       if (name === 'report_section') {
-        const facts = req.relevant_activities || [];
-        const paragraphs = facts.length
-          ? facts.map((a) => ({ kind: 'experience', text: `In week ${a.week}, ${VERB[a.role]} ${lowerFirst(trimStop(a.text))}.`, sources: [a.id], role: a.role }))
-          : [{ kind: 'placeholder', text: `Needs your input: add details for "${req.section.title}".`, sources: [], role: 'none' }];
+        const key = req.section.purpose_key;
+        const acts = req.relevant_activities || [];
+        const paragraphs = [];
+        for (const text of GENERAL[key] || []) paragraphs.push({ kind: 'general', text, sources: [], role: 'none' });
+        const note = NOTE_FIELD[key] && req.facts?.training?.[NOTE_FIELD[key]];
+        if (note) paragraphs.push({ kind: 'student_note', text: trimStop(note) + '.', sources: [`field:${NOTE_FIELD[key]}`], role: 'none' });
+        if (key !== 'recommendations' && !GENERAL[key]) {
+          for (const a of acts) paragraphs.push({ kind: 'experience', text: `In week ${a.week}, ${LEAD[a.role]}: ${lowerFirst(trimStop(a.text))}.`, sources: [a.id], role: a.role });
+        }
+        if (!paragraphs.length) paragraphs.push({ kind: 'placeholder', text: `Needs your input: add details for "${req.section.title}".`, sources: [], role: 'none' });
         return { data: { paragraphs }, model: 'offline-drafter', usage: { input: 0, output: 0 } };
       }
       if (name === 'slides_outline') {
         const slides = (req.sections || []).slice(0, 12).map((s) => ({
           title: s.title.slice(0, 60),
-          bullets: (s.activities || []).slice(0, 5).map((a) => ({ text: `${VERB[a.role]} ${lowerFirst(trimStop(a.text))}`.slice(0, 120), sources: [a.id], role: a.role })),
+          bullets: (s.activities || []).slice(0, 5).map((a) => ({ text: `${BULLET[a.role]}: ${lowerFirst(trimStop(a.text))}`.slice(0, 120), sources: [a.id], role: a.role })),
           notes: '',
         })).filter((s) => s.bullets.length);
         return { data: { slides }, model: 'offline-drafter', usage: { input: 0, output: 0 } };

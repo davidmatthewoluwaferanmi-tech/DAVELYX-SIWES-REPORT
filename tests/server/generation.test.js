@@ -64,7 +64,7 @@ describe('outline selection', () => {
   it('uses the student template headings first, else the reference, else the default', () => {
     const tpl = { applied: { headings: [{ text: 'CHAPTER ONE', level: 0 }, { text: 'Introduction', level: 1 }, { text: 'CHAPTER TWO', level: 0 }, { text: 'Work Done', level: 1 }] } };
     expect(chooseOutline({ templateInspection: tpl }).source).toBe('student_template');
-    expect(chooseOutline({ referenceInspection: tpl }).source).toBe('reference_document');
+    expect(chooseOutline({ defaultTemplateInspection: tpl }).source).toBe('davelyx_template');
     expect(chooseOutline({}).source).toBe('davelyx_default');
   });
 });
@@ -109,8 +109,8 @@ describe('staged pipeline', () => {
     const weekly = report.chapters[2].sections[0].subsections;
     expect(weekly.map((w) => w.title)).toEqual(['Week 1', 'Week 2']);
     const text = JSON.stringify(report);
-    expect(text).toMatch(/I observed orientation and safety briefing/);
-    expect(text).toMatch(/I assisted with configured VLANs/i);
+    expect(text).toMatch(/I watched this being done: orientation and safety briefing/);
+    expect(text).toMatch(/I helped with this task: configured VLANs/i);
     expect(done.removed).toEqual([]);
     // Organisation background was not supplied, so it is flagged rather than written.
     expect(report.chapters[1].sections[0].paragraphs[0].text).toMatch(/^Needs your input/);
@@ -128,7 +128,8 @@ describe('staged pipeline', () => {
     expect(report).toMatch(/Structured cabling follows recognised standards/);
     expect(done.removed.length).toBeGreaterThan(0);
     // Each AI-written task was asked exactly twice (draft + one repair).
-    const aiTasks = done.tasks.filter((t) => !['organisation_profile', 'organisation_structure'].includes(t.purpose)).length;
+    const fixed = ['organisation_profile', 'organisation_location', 'organisation_structure', 'report_organisation', 'challenges', 'solutions'];
+    const aiTasks = done.tasks.filter((t) => !fixed.includes(t.purpose)).length;
     expect(llm.calls.length).toBe(aiTasks * 2);
     expect(done.usage.input).toBe(aiTasks * 200);
   });

@@ -1,80 +1,113 @@
-// Staged generation. Each call to runJobStep advances a job by a bounded amount of work, persists
-// its state, and returns. Content generation (AI + validation) is separate from formatting (render).
+// Staged generation. Each call to draftNext advances a job by a bounded amount of work; jobs.js
+// persists the state between requests. Content generation (AI + validation) is separate from
+// formatting (render/).
 import { TransientAiError } from '../ai/llm.js';
 import { AppError } from '../errors.js';
 import { buildFacts, factsForPrompt, ROLE_STRENGTH } from './facts.js';
 import { activitiesForSection, chooseOutline } from './outline.js';
 import { SECTION_SCHEMA, sectionRequest, SLIDES_RULES, SLIDES_SCHEMA, SYSTEM_RULES } from './prompts.js';
 import { exampleNames } from './style.js';
-import { buildReferenceIndex, checkParagraph, quarantine, validateSection } from './validate.js';
+import { buildReferenceIndex, checkParagraph, plainEnglishIssues, quarantine, validateSection } from './validate.js';
 
 const MAX_ATTEMPTS = 3;
+const NUMBER_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
 async function latestFile(db, where, params) {
   const { rows: [f] } = await db.query(`select * from siwes.files where ${where} and active and deleted_at is null order by created_at desc limit 1`, params);
   return f || null;
 }
 
-/** Build the list of writing tasks for a report: one per section, one per week, plus the abstract. */
+/** Writing tasks for a report: one per section, one per week, plus the executive summary. */
 function planReport(outline, facts) {
   const tasks = [];
   outline.chapters.forEach((ch, ci) => ch.sections.forEach((s, si) => {
     if (s.purpose === 'weeks') {
-      for (const week of facts.weeks) tasks.push({ ci, si, week, title: `Week ${week}`, purpose: 'week' });
-    } else tasks.push({ ci, si, title: s.title, purpose: s.purpose });
+      for (const week of facts.weeks) tasks.push({ ci, si, week, title: `Week ${week}`, purpose: 'week', guide: s.guide });
+    } else tasks.push({ ci, si, title: s.title, purpose: s.purpose, guide: s.guide });
   }));
-  tasks.push({ ci: -1, si: 0, title: 'Abstract', purpose: 'abstract' });
+  tasks.push({ ci: -1, si: 0, title: 'Executive Summary', purpose: 'abstract' });
   return tasks;
 }
 
 function taskActivities(task, facts) {
   if (task.purpose === 'week') return facts.activities.filter((a) => a.week === task.week);
-  if (task.purpose === 'abstract' || task.purpose === 'conclusion' || task.purpose === 'recommendations') return facts.activities;
+  if (['abstract', 'conclusion', 'recommendations', 'summary'].includes(task.purpose)) return facts.activities;
   return activitiesForSection({ purpose: task.purpose }, facts);
 }
 
-// Sections that need no AI because the student gave nothing to write from.
-function deterministicSection(task, facts) {
-  if (task.purpose === 'organisation_profile' && !String(facts.training.organisation_profile || '').trim()) {
-    return [{ kind: 'placeholder', text: `Needs your input: add a short background of ${facts.training.organisation} (what it does, when it was established, its main services). This was left blank because you did not provide it.`, sources: [], role: 'none' }];
+const placeholder = (text) => ({ kind: 'placeholder', text: `Needs your input: ${text}`, sources: [], role: 'none' });
+const chapterName = (title) => title.replace(/^chapter\s+\w+\s*[:.\-–]?\s*/i, '').toLowerCase();
+
+// Sections written without AI: either fully determined by the facts, or flagged because the
+// student gave nothing to write from.
+function deterministicSection(task, facts, outline) {
+  const t = facts.training;
+  const empty = (k) => !String(t[k] || '').trim();
+  switch (task.purpose) {
+    case 'organisation_profile':
+      return empty('organisation_profile') ? [placeholder(`add a short background of ${t.organisation}: what it does, when it started and its main services. It was left blank because you did not provide it.`)] : null;
+    case 'organisation_location':
+      if (!empty('organisation_profile')) return null;
+      return [
+        { kind: 'organisation', text: `${t.organisation} is located at ${t.location}.${t.sector ? ` It works in the ${t.sector} sector.` : ''}`, sources: [], role: 'none', fixed: true },
+        placeholder(`describe the main business or services of ${t.organisation}.`),
+      ];
+    case 'organisation_structure':
+      return [placeholder(`insert the organisational structure (organogram) of ${t.organisation} as provided by the organisation. It has not been drawn for you so that it is accurate.`)];
+    case 'report_organisation':
+      return [{
+        kind: 'general', fixed: true, sources: [], role: 'none',
+        text: `This report has ${outline.chapters.length} chapters. ${outline.chapters.map((c, i) => `Chapter ${NUMBER_WORDS[i] || i + 1} covers ${chapterName(c.title)}.`).join(' ')}`,
+      }];
+    case 'challenges':
+      return empty('challenges') ? [placeholder('describe the real challenges you faced during your training (for example, getting to work, learning new equipment, or the amount of work). We did not make any up.')] : null;
+    case 'solutions':
+      return empty('solutions') ? [placeholder('explain what you did to handle each challenge.')] : null;
+    case 'contribution':
+      if (empty('contribution') && !facts.activities.some((a) => ['performed', 'assisted'].includes(a.role))) {
+        return [placeholder('describe any work you did that helped the organisation.')];
+      }
+      return null;
+    default:
+      return null;
   }
-  if (task.purpose === 'organisation_structure') {
-    return [{ kind: 'placeholder', text: `Needs your input: insert the organisational structure (organogram) of ${facts.training.organisation} as provided by the organisation. It has not been drawn for you so that it is accurate.`, sources: [], role: 'none' }];
-  }
-  return null;
 }
 
-async function draftTask({ llm, task, facts, chapterTitle, styleNotes, referenceIndex, names, usage }) {
-  const fixed = deterministicSection(task, facts);
-  if (fixed) return { paragraphs: fixed, removed: [] };
+async function draftTask({ llm, task, facts, outline, chapterTitle, styleNotes, referenceIndex, names, usage }) {
+  const fixed = deterministicSection(task, facts, outline);
+  if (fixed) return { paragraphs: fixed.map(({ fixed: _f, ...p }) => p), removed: [], styleWarnings: 0 };
   const activities = taskActivities(task, facts);
-  if (task.purpose === 'week' && !activities.length) return { paragraphs: [], removed: [] };
-  const user = sectionRequest({ facts, factsForPrompt, chapter: chapterTitle, section: { title: task.title, purpose: task.purpose }, activities, styleNotes });
+  if (task.purpose === 'week' && !activities.length) return { paragraphs: [], removed: [], styleWarnings: 0 };
+  const user = sectionRequest({ facts, factsForPrompt, chapter: chapterTitle, section: { title: task.title, purpose: task.purpose, guide: task.guide }, activities, styleNotes });
   const first = await llm.complete({ name: 'report_section', system: SYSTEM_RULES, user, schema: SECTION_SCHEMA });
   usage.input += first.usage.input; usage.output += first.usage.output;
-  let result = validateSection(first.data.paragraphs, facts, { referenceIndex, exampleNames: names });
-  if (result.issues.length) {
-    // One repair attempt with the exact problems listed.
-    const repairUser = `${user}\n\nYOUR PREVIOUS ANSWER HAD THESE PROBLEMS. Fix them, removing anything unsupported:\n${result.issues.map((i) => `- paragraph ${i.index + 1}: ${i.problems.join('; ')}`).join('\n')}\nPrevious answer: ${JSON.stringify(first.data)}`;
+  const opts = { referenceIndex, exampleNames: names };
+  let result = validateSection(first.data.paragraphs, facts, opts);
+  if (result.issues.length || result.styleIssues.length) {
+    // One repair attempt listing the exact accuracy and readability problems.
+    const list = [...result.issues, ...result.styleIssues].map((i) => `- paragraph ${i.index + 1}: ${i.problems.join('; ')}`).join('\n');
+    const repairUser = `${user}\n\nYOUR PREVIOUS ANSWER HAD THESE PROBLEMS. Fix them: remove anything unsupported and rewrite in short, simple sentences with everyday words:\n${list}\nPrevious answer: ${JSON.stringify(first.data)}`;
     const second = await llm.complete({ name: 'report_section', system: SYSTEM_RULES, user: repairUser, schema: SECTION_SCHEMA });
     usage.input += second.usage.input; usage.output += second.usage.output;
-    result = validateSection(second.data.paragraphs, facts, { referenceIndex, exampleNames: names });
+    result = validateSection(second.data.paragraphs, facts, opts);
   }
-  return quarantine(result.paragraphs, task.title);
+  return { ...quarantine(result.paragraphs, task.title), styleWarnings: result.styleIssues.length };
 }
 
 function slideSourcesFromReport(reportContent) {
   // Bundle: slides are built from the report's already-validated paragraphs, so both agree.
   return reportContent.chapters.map((ch) => ({
-    title: ch.title.replace(/^chapter\s+\w+\s*[:.-]?\s*/i, ''),
-    activities: ch.sections.flatMap((s) => s.paragraphs).filter((p) => p.kind === 'experience').flatMap((p) => p.sources),
+    title: ch.title.replace(/^chapter\s+\w+\s*[:.\-–]?\s*/i, ''),
+    activities: ch.sections.flatMap((s) => [...s.paragraphs, ...(s.subsections || []).flatMap((x) => x.paragraphs)])
+      .filter((p) => p.kind === 'experience').flatMap((p) => p.sources),
   }));
 }
 
 /**
- * Visual formatting source: the student's own template if it can be applied, otherwise the
- * administrator's example document, otherwise the built-in DAVELYX design. PDF templates cannot
- * be applied automatically, so they fall through and are reported in `notes`.
+ * Visual formatting source. Reports: the student's own DOCX format if uploaded, otherwise the
+ * fixed DAVELYX default (A4, Times New Roman 12 pt, 1.5 spacing, 1-inch margins). Slides: the
+ * student's PPTX, otherwise the administrator's example deck's theme, otherwise DAVELYX.
+ * PDF report formats cannot be applied automatically and are reported in `notes`.
  */
 export function chooseFormatting(kind, { student, example }) {
   const wanted = kind === 'report' ? 'docx' : 'pptx';
@@ -82,34 +115,40 @@ export function chooseFormatting(kind, { student, example }) {
   if (student?.inspection?.format === wanted) {
     return { source: 'student_template', fileId: student.id, filename: student.filename, applied: student.inspection.applied, unsupported: student.inspection.unsupported || [], notes };
   }
-  if (student) notes.push(`Your ${student.filename} could not be applied automatically (only .${wanted} templates can), so ${example ? 'the DAVELYX example format' : 'the DAVELYX standard format'} was used.`);
-  if (example?.inspection?.format === wanted) {
+  if (student) notes.push(`Your school format "${student.filename}" could not be applied automatically (only .${wanted} files can be), so the DAVELYX default format was used. Its headings were not read.`);
+  if (kind === 'slides' && example?.inspection?.format === 'pptx') {
     return { source: 'example_document', fileId: example.id, applied: example.inspection.applied, unsupported: [], notes };
   }
   return { source: 'davelyx_default', fileId: null, applied: {}, unsupported: [], notes };
 }
 
-/** Prepare job content: facts, outline/tasks, formatting inputs. No AI calls. */
+/** Prepare job content: outline/tasks and the inputs to use. No AI calls. */
 export async function prepareJob({ db, job, order }) {
   const facts = buildFacts(order);
   if (!facts.activities.length) throw new AppError(422, 'NO_ACTIVITIES', 'Add your weekly activities before generating.');
-  const reportTemplate = await latestFile(db, `code_id = $1 and kind = 'report_template'`, [job.code_id]);
-  const slidesTemplate = await latestFile(db, `code_id = $1 and kind = 'slides_template'`, [job.code_id]);
-  const referenceReport = await latestFile(db, `owner = 'admin' and kind = 'reference_report'`, []);
-  const referenceSlides = await latestFile(db, `owner = 'admin' and kind = 'reference_slides'`, []);
-  const instructions = await latestFile(db, `owner = 'admin' and kind = 'reference_instructions'`, []);
+  const mine = (kind) => latestFile(db, `code_id = $1 and kind = '${kind}'`, [job.code_id]);
+  const admins = (kind) => latestFile(db, `owner = 'admin' and kind = '${kind}'`, []);
+  const [reportTemplate, slidesTemplate, referenceReport, referenceSlides, defaultTemplate, instructions] = await Promise.all([
+    mine('report_template'), mine('slides_template'), admins('reference_report'), admins('reference_slides'), admins('reference_template'), admins('reference_instructions'),
+  ]);
+  const { rows: studentFiles } = await db.query(
+    `select id, kind from siwes.files where code_id = $1 and kind in ('student_instructions', 'supporting_document', 'logbook') and active and deleted_at is null order by created_at`, [job.code_id]);
   const base = {
     kind: job.kind,
-    template: job.kind === 'report' ? (reportTemplate ? { filename: reportTemplate.filename, ...reportTemplate.inspection } : null) : (slidesTemplate ? { filename: slidesTemplate.filename, ...slidesTemplate.inspection } : null),
     reference: job.kind === 'report' ? referenceReport?.inspection || null : referenceSlides?.inspection || null,
     instructionsFileId: instructions?.id || null,
     referenceFileId: (job.kind === 'report' ? referenceReport?.id : referenceSlides?.id) || null,
-    formatting: chooseFormatting(job.kind, { student: job.kind === 'report' ? reportTemplate : slidesTemplate, example: job.kind === 'report' ? referenceReport : referenceSlides }),
+    studentFiles: studentFiles.map((f) => ({ id: f.id, kind: f.kind })),
+    formatting: chooseFormatting(job.kind, { student: job.kind === 'report' ? reportTemplate : slidesTemplate, example: referenceSlides }),
     usage: { input: 0, output: 0 },
     removed: [],
+    styleWarnings: 0,
   };
   if (job.kind === 'report') {
-    const outline = chooseOutline({ templateInspection: reportTemplate?.inspection?.format === 'docx' ? reportTemplate.inspection : null, referenceInspection: referenceReport?.inspection });
+    const outline = chooseOutline({
+      templateInspection: reportTemplate?.inspection?.format === 'docx' ? reportTemplate.inspection : null,
+      defaultTemplateInspection: defaultTemplate?.inspection,
+    });
     return { ...base, outline, tasks: planReport(outline, facts), drafted: {}, cursor: 0 };
   }
   const { rows: [report] } = await db.query(
@@ -119,7 +158,7 @@ export async function prepareJob({ db, job, order }) {
 
 /** Run AI drafting for the next task(s). Returns updated content and whether drafting is complete. */
 export async function draftNext({ llm, content, order, budgetMs = 40000, styleNotes = '', referenceText = '' }) {
-  const facts = buildFacts(order);
+  const facts = buildFacts(order, content.material);
   const referenceIndex = buildReferenceIndex(referenceText);
   const names = exampleNames(referenceText, facts.sourceText);
   const started = Date.now();
@@ -130,9 +169,10 @@ export async function draftNext({ llm, content, order, budgetMs = 40000, styleNo
     const res = await llm.complete({ name: 'slides_outline', system: SLIDES_RULES, user, schema: SLIDES_SCHEMA });
     content.usage.input += res.usage.input; content.usage.output += res.usage.output;
     content.slides = (res.data.slides || []).slice(0, 20).map((s) => {
-      const bullets = (s.bullets || []).slice(0, 6).map((b) => ({ ...b, kind: 'experience', problems: checkParagraph({ ...b, kind: 'experience' }, facts, { referenceIndex, exampleNames: names }) }));
-      const kept = bullets.filter((b) => !b.problems.length).map(({ problems: _p, kind: _k, ...b }) => b);
+      const bullets = (s.bullets || []).slice(0, 6).map((b) => ({ ...b, problems: checkParagraph({ ...b, kind: 'experience' }, facts, { referenceIndex, exampleNames: names }) }));
+      const kept = bullets.filter((b) => !b.problems.length).map(({ text, sources, role }) => ({ text, sources, role }));
       for (const b of bullets.filter((x) => x.problems.length)) content.removed.push({ section: s.title, problems: b.problems });
+      content.styleWarnings += kept.filter((b) => plainEnglishIssues(b.text).length).length;
       return { title: String(s.title).slice(0, 90), bullets: kept, notes: String(s.notes || '').slice(0, 800) };
     }).filter((s) => s.bullets.length);
     content.cursor = 1;
@@ -142,9 +182,10 @@ export async function draftNext({ llm, content, order, budgetMs = 40000, styleNo
   while (content.cursor < content.tasks.length && Date.now() - started < budgetMs) {
     const task = content.tasks[content.cursor];
     const chapterTitle = task.ci >= 0 ? content.outline.chapters[task.ci].title : 'Preliminary pages';
-    const { paragraphs, removed } = await draftTask({ llm, task, facts, chapterTitle, styleNotes, referenceIndex, names, usage: content.usage });
+    const { paragraphs, removed, styleWarnings } = await draftTask({ llm, task, facts, outline: content.outline, chapterTitle, styleNotes, referenceIndex, names, usage: content.usage });
     content.drafted[content.cursor] = paragraphs;
     content.removed.push(...removed);
+    content.styleWarnings = (content.styleWarnings || 0) + styleWarnings;
     content.cursor += 1;
   }
   const done = content.cursor >= content.tasks.length;
@@ -153,15 +194,19 @@ export async function draftNext({ llm, content, order, budgetMs = 40000, styleNo
 
 /** Assemble the final document model from drafted content (no AI). */
 export function assembleReport(content, order) {
-  const facts = buildFacts(order);
+  const facts = buildFacts(order, content.material);
+  const datesOf = (week) => facts.activities.find((a) => a.week === week)?.dates || '';
   const chapters = content.outline.chapters.map((ch, ci) => ({
     title: ch.title,
     sections: ch.sections.map((s, si) => {
       const idx = content.tasks.map((t, i) => [t, i]).filter(([t]) => t.ci === ci && t.si === si);
       if (s.purpose === 'weeks') {
-        return { title: s.title, subsections: idx.map(([t, i]) => ({ title: `Week ${t.week}${facts.activities.find((a) => a.week === t.week)?.dates ? ` (${facts.activities.find((a) => a.week === t.week).dates})` : ''}`, paragraphs: content.drafted[i] || [] })), paragraphs: [] };
+        return {
+          title: s.title, purpose: 'weeks', paragraphs: [],
+          subsections: idx.map(([t, i]) => ({ title: `Week ${t.week}${datesOf(t.week) ? ` (${datesOf(t.week)})` : ''}`, week: t.week, paragraphs: content.drafted[i] || [] })),
+        };
       }
-      return { title: s.title, paragraphs: idx.flatMap(([, i]) => content.drafted[i] || []) };
+      return { title: s.title, purpose: s.purpose, paragraphs: idx.flatMap(([, i]) => content.drafted[i] || []) };
     }),
   }));
   const abstractIdx = content.tasks.findIndex((t) => t.purpose === 'abstract');
@@ -169,7 +214,7 @@ export function assembleReport(content, order) {
     abstract: content.drafted[abstractIdx] || [],
     chapters,
     references: facts.references.map((r) => r.text),
-    logbook: facts.weeks.map((w) => ({ week: w, rows: facts.activities.filter((a) => a.week === w).map((a) => ({ text: a.text, role: a.role, dates: a.dates })) })),
+    logbook: facts.weeks.map((w) => ({ week: w, dates: datesOf(w), rows: facts.activities.filter((a) => a.week === w).map((a) => ({ id: a.id, text: a.text, role: a.role })) })),
     outlineSource: content.outline.source,
   };
 }
