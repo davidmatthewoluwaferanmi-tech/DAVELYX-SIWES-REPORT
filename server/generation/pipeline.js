@@ -94,13 +94,24 @@ async function draftTask({ llm, task, facts, outline, chapterTitle, styleNotes, 
   return { ...quarantine(result.paragraphs, task.title), styleWarnings: result.styleIssues.length };
 }
 
-function slideSourcesFromReport(reportContent) {
-  // Bundle: slides are built from the report's already-validated paragraphs, so both agree.
-  return reportContent.chapters.map((ch) => ({
-    title: ch.title.replace(/^chapter\s+\w+\s*[:.\-–]?\s*/i, ''),
-    activities: ch.sections.flatMap((s) => [...s.paragraphs, ...(s.subsections || []).flatMap((x) => x.paragraphs)])
-      .filter((p) => p.kind === 'experience').flatMap((p) => p.sources),
-  }));
+// Bundle: slides are built from the report's already-validated paragraphs, so both agree.
+// One slide per week (or per group of weeks for long placements), then skills and lessons.
+export function slideSourcesFromReport(reportContent) {
+  const cited = (paragraphs) => [...new Set(paragraphs.filter((p) => p.kind === 'experience').flatMap((p) => p.sources))];
+  const sections = reportContent.chapters.flatMap((ch) => ch.sections);
+  const weekly = sections.find((s) => s.subsections)?.subsections || [];
+  const size = weekly.length > 12 ? 4 : weekly.length > 6 ? 2 : 1;
+  const groups = [];
+  for (let i = 0; i < weekly.length; i += size) {
+    const chunk = weekly.slice(i, i + size);
+    const ws = chunk.map((c) => c.week);
+    groups.push({ title: ws.length > 1 ? `Weeks ${ws[0]}–${ws[ws.length - 1]}` : `Week ${ws[0]}`, activities: cited(chunk.flatMap((c) => c.paragraphs)) });
+  }
+  for (const [purpose, title] of [['skills', 'Skills I gained'], ['lessons', 'What I learned']]) {
+    const sec = sections.find((s) => s.purpose === purpose);
+    if (sec) groups.push({ title, activities: cited(sec.paragraphs) });
+  }
+  return groups.filter((g) => g.activities.length);
 }
 
 /**
